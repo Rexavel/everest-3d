@@ -24,7 +24,8 @@ export const TERRAIN: Record<string, number> = {
   summit: 1.1,
 };
 
-/** Days from reaching Base Camp to the summit, including acclimatisation, rest and waiting for weather. */
+/** Days from reaching Base Camp to standing on the summit, not counting the way down. Includes
+ * acclimatisation, rest and waiting for weather. */
 export const EXPEDITION_DAYS = {
   low: 36,
   high: 48,

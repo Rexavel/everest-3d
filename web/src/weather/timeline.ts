@@ -2,7 +2,6 @@ import type { Conditions, Forecast } from "./types";
 
 const HOUR = 3_600_000;
 const OLD_AFTER_HOURS = 9;
-const STEPS_PER_DAY = 8;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -29,11 +28,18 @@ export function conditionsAt(forecast: Forecast, checkpointId: string, timeMs: n
   return at === i ? steps[i] : mixConditions(steps[i], steps[i + 1], at - i);
 }
 
-export function snowInPreviousDay(forecast: Forecast, checkpointId: string, step: number): number {
-  return forecast.stops[checkpointId]
-    .slice(Math.max(0, step - STEPS_PER_DAY + 1), step + 1)
-    .reduce((total, c) => total + c.snowfallCm, 0);
+export function nearestStep(forecast: Forecast, timeMs: number): number {
+  const start = Date.parse(forecast.times[0]);
+  const step = Date.parse(forecast.times[1]) - start;
+  return Math.min(forecast.times.length - 1, Math.max(0, Math.round((timeMs - start) / step)));
 }
+
+/** Snow over the previous 24 hours. Unknown amounts count as none, which only affects climbing times. */
+export const snowDayAt = (forecast: Forecast, checkpointId: string, timeMs: number) =>
+  forecast.snowDayCm[checkpointId][nearestStep(forecast, timeMs)] ?? 0;
+
+/** True once now is past the last forecast time, so nothing in it describes the present. */
+export const isExpired = (forecast: Forecast, nowMs: number) => nowMs > Date.parse(forecast.times[forecast.times.length - 1]);
 
 export const ageHours = (forecast: Forecast, nowMs: number) => (nowMs - Date.parse(forecast.issuedAt)) / HOUR;
 

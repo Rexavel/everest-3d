@@ -14,9 +14,12 @@ FILES = {
     "base-camp": "QC_Base_Camp_Rover.csv",
     "camp-2": "QC_CampII_May2019_April2025rhi.csv",
     "south-col": "QC_SC_May2022_April2025rhi.csv",
+    "bishop-rock": "QC_BR_May2022_to_Jan2024rhi.csv",
 }
 # Dates from here on are only used for testing.
-TEST_FROM = {"base-camp": "2023", "camp-2": "2023", "south-col": "2022-09"}
+TEST_FROM = {"base-camp": "2023", "camp-2": "2023", "south-col": "2022-09", "bishop-rock": "2022"}
+# 200 m apart, so both use the same forecast column at different altitudes.
+FORECAST_FROM = {"bishop-rock": "south-col"}
 
 
 def reading(row, *names):
@@ -36,7 +39,7 @@ def main():
     for station, name in FILES.items():
         with (ROOT / "cache/stations" / name).open(encoding="utf-8-sig") as f:
             real = {r["TIMESTAMP"][:13]: r for r in csv.DictReader(f)}
-        for path in sorted((ROOT / "cache/forecasts").glob(f"{station}_*.json")):
+        for path in sorted((ROOT / "cache/forecasts").glob(f"{FORECAST_FROM.get(station, station)}_*.json")):
             hourly = json.loads(path.read_text())["hourly"]
             for i, time in enumerate(hourly["time"]):
                 row = real.get(time.replace("T", " ")[:13])

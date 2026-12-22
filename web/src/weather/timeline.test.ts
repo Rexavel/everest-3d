@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { START, sampleForecast } from "@/test/sampleForecast";
-import { ageHours, ageText, conditionsAt, nepalDay, nepalLabel, snowInPreviousDay } from "./timeline";
+import { ageHours, ageText, conditionsAt, isExpired, nepalDay, nepalLabel, nearestStep } from "./timeline";
 
 const HOUR = 3_600_000;
 const forecast = sampleForecast((_, step) => (step === 1 ? { windMs: 20, windFromDeg: 10 } : step === 0 ? { windMs: 10, windFromDeg: 350 } : {}));
@@ -37,7 +37,13 @@ test("age is described plainly, with a warning after nine hours", () => {
   expect(ageText(forecast, issued + 11.3 * HOUR)).toEqual({ old: true, text: "This forecast is 11 hours old and may be out of date" });
 });
 
-test("snow is added up over the previous 24 hours", () => {
-  const snowy = sampleForecast(() => ({ snowfallCm: 1 }));
-  expect(snowInPreviousDay(snowy, "summit", 20)).toBe(8);
+test("a forecast that has run out is recognised", () => {
+  expect(isExpired(forecast, START + 167 * HOUR)).toBe(false);
+  expect(isExpired(forecast, START + 169 * HOUR)).toBe(true);
+});
+
+test("the nearest step is found for any time", () => {
+  expect(nearestStep(forecast, START + 4 * HOUR)).toBe(1);
+  expect(nearestStep(forecast, 0)).toBe(0);
+  expect(nearestStep(forecast, START * 2)).toBe(56);
 });

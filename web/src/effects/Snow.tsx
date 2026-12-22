@@ -163,6 +163,8 @@ export function Snow({ count, reducedMotion }: { count: number; reducedMotion: b
         offset.x -= live.windFrom.x * blow;
         offset.y -= FALL_SPEED * (1 + live.wind) * step;
         offset.z -= live.windFrom.z * blow;
+        // Snow repeats every BOX units, so keep the numbers small and precise.
+        offset.set(offset.x % BOX, offset.y % BOX, offset.z % BOX);
       }
       // Streaks follow the camera in flight, and the wind at rest.
       const travel = flakeUniforms.travel.value as Vector3;

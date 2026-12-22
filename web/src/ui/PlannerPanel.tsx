@@ -1,5 +1,5 @@
-import type { Mountain } from "@/lib/types";
-import { type HoursRange, MAX_PACK_KG, type Pace, type PlannerInputs, estimateSection, estimateToEnd, journeyDays } from "@/planner/estimate";
+import type { RouteStop } from "@/lib/routeStops";
+import { type AheadWeather, type HoursRange, MAX_PACK_KG, type Pace, type PlannerInputs, estimateSection, estimateToEnd, journeyDays } from "@/planner/estimate";
 import { WINDOW_HOURS, WINDOW_SNOW_CM, WINDOW_WIND_MS } from "@/weather/window";
 
 const PACES: { value: Pace; label: string }[] = [
@@ -10,19 +10,19 @@ const PACES: { value: Pace; label: string }[] = [
 const hours = ({ low, high }: HoursRange) => `${low} to ${high} hours`;
 
 interface PlannerPanelProps {
-  mountain: Mountain;
+  stops: RouteStop[];
   index: number;
   inputs: PlannerInputs;
   /** Forecast for the next section at the chosen time, if there is one. */
-  weather?: { windMs: number; snowfallCm: number };
+  weather?: AheadWeather;
   onChange(inputs: PlannerInputs): void;
 }
 
-export function PlannerPanel({ mountain, index, inputs, weather, onChange }: PlannerPanelProps) {
+export function PlannerPanel({ stops, index, inputs, weather, onChange }: PlannerPanelProps) {
   const from = Math.max(0, index);
-  const next = mountain.route.checkpoints[from + 1];
-  const section = estimateSection(mountain, from, inputs, weather);
-  const total = estimateToEnd(mountain, from, inputs);
+  const next = stops[from + 1];
+  const section = estimateSection(stops, from, inputs, weather);
+  const total = estimateToEnd(stops, from, inputs, weather);
   const days = journeyDays();
   return (
     <section className="planner" aria-label="Climbing times">
@@ -62,7 +62,7 @@ export function PlannerPanel({ mountain, index, inputs, weather, onChange }: Pla
           </div>
         )}
         <div>
-          <dt>Whole expedition from Base Camp</dt>
+          <dt>Base Camp to the summit, with acclimatisation</dt>
           <dd data-testid="expedition">
             {days.low} to {days.high} days
           </dd>
@@ -75,7 +75,7 @@ export function PlannerPanel({ mountain, index, inputs, weather, onChange }: Pla
           {weather ? " The next section also allows for forecast wind and snow." : ""} They leave out rests at camps.
         </p>
         <p>
-          The expedition includes acclimatisation, rest and waiting for weather. A faster pace doesn&apos;t shorten it, because
+          The number of days includes rest, trips between camps to adjust to the altitude, and waiting for weather, but not the way down. A faster pace doesn&apos;t shorten it, because
           your body needs the same time to adjust. Based on{" "}
           {days.sources.map((s, i) => (
             <span key={s.url}>
@@ -84,6 +84,11 @@ export function PlannerPanel({ mountain, index, inputs, weather, onChange }: Pla
             </span>
           ))}
           .
+        </p>
+        <p>
+          Forecast ranges come from past forecasts checked against Everest weather stations. About one reading in ten was
+          above the range, and one in ten below. They get wider for later days, which is our own estimate. At Camp 4 and
+          higher, real wind is often stronger than forecast.
         </p>
         <p>
           Green on the slider means summit wind up to {WINDOW_WIND_MS} m/s, even at the high end of the forecast, for at least{" "}

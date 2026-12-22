@@ -1,7 +1,7 @@
 import pytest
 
 from everest_weather.altitude import BadForecast
-from everest_weather.fetch import fetch_hours
+from everest_weather.fetch import fetch_hours, forecast_url
 
 from .sample import CHECKPOINTS, NOW, sample
 
@@ -49,3 +49,7 @@ def test_missing_place_fails_the_run():
 def test_error_response_fails_the_run():
     with pytest.raises(BadForecast):
         fetch({"error": True, "reason": "limit"})
+
+
+def test_live_forecast_uses_the_model_the_correction_was_fitted_on():
+    assert "models=gfs_seamless" in forecast_url(CHECKPOINTS)

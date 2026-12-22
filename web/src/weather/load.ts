@@ -16,6 +16,8 @@ interface Row {
   cloud_percent: number;
 }
 
+const STEPS_PER_DAY = 8;
+
 const toConditions = (r: Row): Conditions => ({
   temperatureC: r.temperature_c,
   temperatureLowC: r.temperature_low_c,
@@ -43,11 +45,22 @@ export async function loadForecast(checkpointIds: string[], get: Get): Promise<F
   const found = await rows<Row>(get, `forecasts?run_id=eq.${run.id}&select=*&order=valid_time`);
 
   const times = [...new Set(found.map((r) => Date.parse(r.valid_time)))].sort((a, b) => a - b);
+  // Earlier steps are saved only to add up snow. The forecast starts at the step it was issued in.
+  const first = Math.max(0, times.findLastIndex((t) => t <= Date.parse(run.issued_at)));
   const stops: Forecast["stops"] = {};
+  const snowDayCm: Forecast["snowDayCm"] = {};
   for (const id of checkpointIds) {
     const byTime = new Map(found.filter((r) => r.checkpoint_id === id).map((r) => [Date.parse(r.valid_time), r]));
     if (times.length < 2 || times.some((t) => !byTime.has(t))) throw new Error(`The forecast for ${id} is incomplete`);
-    stops[id] = times.map((t) => toConditions(byTime.get(t)!));
+    const steps = times.map((t) => toConditions(byTime.get(t)!));
+    stops[id] = steps.slice(first);
+    snowDayCm[id] = steps
+      .map((_, i) =>
+        i < STEPS_PER_DAY - 1
+          ? null
+          : steps.slice(i - STEPS_PER_DAY + 1, i + 1).reduce((total, c) => total + c.snowfallCm, 0),
+      )
+      .slice(first);
   }
-  return { issuedAt: run.issued_at, times: times.map((t) => new Date(t).toISOString()), stops };
+  return { issuedAt: run.issued_at, times: times.slice(first).map((t) => new Date(t).toISOString()), stops, snowDayCm };
 }

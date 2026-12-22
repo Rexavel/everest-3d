@@ -4,23 +4,21 @@ import { ageText, nepalDay, nepalLabel } from "@/weather/timeline";
 interface TimeSliderProps {
   forecast: Forecast;
   windows: { from: number; to: number }[];
-  /** The chosen step, or null for now. */
-  step: number | null;
+  step: number;
+  isNow: boolean;
   now: number;
   onStep(step: number | null): void;
 }
 
-export function TimeSlider({ forecast, windows, step, now, onStep }: TimeSliderProps) {
+export function TimeSlider({ forecast, windows, step, isNow, now, onStep }: TimeSliderProps) {
   const last = forecast.times.length - 1;
   const times = forecast.times.map((t) => Date.parse(t));
-  const nearest = times.reduce((best, t, i) => (Math.abs(t - now) < Math.abs(times[best] - now) ? i : best), 0);
-  const value = step ?? nearest;
   const age = ageText(forecast, now);
   const days = times.flatMap((t, i) => (i === 0 || nepalDay(t) !== nepalDay(times[i - 1]) ? [{ i, label: nepalDay(t) }] : []));
   const percent = (i: number) => `${(i / last) * 100}%`;
   return (
     <div className="timeline">
-      <button type="button" className="now" aria-pressed={step === null} onClick={() => onStep(null)}>
+      <button type="button" className="now" aria-pressed={isNow} onClick={() => onStep(null)}>
         Now
       </button>
       <div className="track">
@@ -39,9 +37,9 @@ export function TimeSlider({ forecast, windows, step, now, onStep }: TimeSliderP
           type="range"
           min={0}
           max={last}
-          value={value}
+          value={step}
           aria-label="Forecast time"
-          aria-valuetext={`${nepalLabel(times[value])} in Nepal`}
+          aria-valuetext={`${nepalLabel(times[step])} in Nepal`}
           onChange={(e) => onStep(Number(e.target.value))}
         />
         <div className="days" aria-hidden="true">

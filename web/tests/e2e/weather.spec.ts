@@ -36,6 +36,44 @@ test("the slider moves through the forecast by keyboard, in Nepal time", async (
   await expect(panel(page)).toContainText("8 m/s");
 });
 
+test("a refresh keeps the chosen time", async ({ page }) => {
+  await page.clock.install();
+  await begin(page);
+  await slider(page).fill("20");
+  const chosen = nepalLabel(startOfForecast() + 20 * 3 * HOUR);
+  await expect(panel(page)).toContainText(chosen);
+  // The next run starts three hours later, so every step moves along by one.
+  const next = sampleForecast(() => ({ windMs: 17 }), startOfForecast() + 3 * HOUR);
+  await page.route("**/api/weather", (route) => route.fulfill({ json: next }));
+  await page.clock.fastForward(16 * 60_000);
+  await expect(panel(page)).toContainText("17 m/s");
+  await expect(panel(page)).toContainText(chosen);
+  await expect(slider(page)).toHaveValue("19");
+});
+
+test("only the checkpoint is announced, not the ticking clock", async ({ page }) => {
+  await begin(page);
+  const announced = panel(page).locator("[aria-live]");
+  await expect(announced).toContainText("5,364 m");
+  await expect(announced).not.toContainText("Nepal");
+});
+
+test("without 3D, the forecast and climbing times still work", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith("webgl") ? null : Reflect.apply(original, this, [type, ...rest]);
+    } as typeof original;
+  });
+  await page.goto("/");
+  await expect(page.getByText("The route is listed below.")).toBeVisible();
+  await expect(panel(page)).toContainText("8 m/s");
+  await page.getByRole("list").getByRole("button", { name: /Camp 1/ }).click();
+  await expect(panel(page)).toContainText("12 m/s");
+  await expect(slider(page)).toBeVisible();
+  await expect(page.getByTestId("to-summit")).toContainText("hours");
+});
+
 test("a calmer spell at the summit is highlighted and can be chosen", async ({ page }) => {
   await begin(page);
   const window = page.getByRole("button", { name: /^Lower wind and snow forecast/ });
@@ -79,6 +117,15 @@ test.describe("with an old forecast", () => {
   test("the age is a clear warning", async ({ page }) => {
     await begin(page);
     await expect(page.getByText("This forecast is 11 hours old and may be out of date")).toBeVisible();
+  });
+});
+
+test.describe("with a forecast that has run out", () => {
+  test.use({ forecast: { ...sampleForecast(undefined, startOfForecast() - 8 * 24 * HOUR) } });
+  test("old values are never shown as now", async ({ page }) => {
+    await begin(page);
+    await expect(page.getByText("Weather is unavailable right now. The route and time estimates still work.")).toBeVisible();
+    await expect(panel(page)).not.toContainText("m/s");
   });
 });
 

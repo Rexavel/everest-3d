@@ -2,19 +2,33 @@
   "base-camp": {
     "temperature_offset_c": 3.144,
     "wind_factor": 0.4894,
-    "temperature_spread_c": 3.216,
-    "wind_spread_ms": 0.8211
+    "temperature_below_c": 3.464,
+    "temperature_above_c": 2.876,
+    "wind_below_ms": 0.7347,
+    "wind_above_ms": 0.9879
   },
   "camp-2": {
     "temperature_offset_c": 2.4686,
     "wind_factor": 0.6151,
-    "temperature_spread_c": 2.3486,
-    "wind_spread_ms": 1.837
+    "temperature_below_c": 2.3186,
+    "temperature_above_c": 2.3714,
+    "wind_below_ms": 1.93,
+    "wind_above_ms": 1.7069
   },
   "south-col": {
     "temperature_offset_c": -0.0607,
     "wind_factor": 1.0,
-    "temperature_spread_c": 3.1693,
-    "wind_spread_ms": 5.74
+    "temperature_below_c": 3.4993,
+    "temperature_above_c": 0.8007,
+    "wind_below_ms": 0.91,
+    "wind_above_ms": 7.0
+  },
+  "bishop-rock": {
+    "temperature_offset_c": 0.0,
+    "wind_factor": 1.0,
+    "temperature_below_c": 3.35,
+    "temperature_above_c": 5.24,
+    "wind_below_ms": 6.63,
+    "wind_above_ms": 7.44
   }
 }

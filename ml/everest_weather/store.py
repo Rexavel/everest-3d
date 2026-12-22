@@ -13,8 +13,10 @@ class Store:
     """The weather tables, through Supabase's Data API."""
 
     def __init__(self, url, secret_key):
-        if not secret_key.startswith("sb_secret_"):
-            raise ValueError("SUPABASE_SECRET_KEY must be the key that starts with sb_secret_")
+        url, secret_key = url.strip(), secret_key.strip()
+        # Never include the key itself in a message: job logs are public.
+        if not secret_key.startswith("sb_secret_") or len(secret_key.split()) != 1:
+            raise ValueError("SUPABASE_SECRET_KEY must be the single line that starts with sb_secret_")
         self._url, self._key = url.rstrip("/"), secret_key
 
     def _call(self, method, path, body=None, prefer="return=minimal"):

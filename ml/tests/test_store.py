@@ -22,3 +22,13 @@ def test_errors_never_reveal_the_key(monkeypatch):
 def test_a_public_key_is_rejected():
     with pytest.raises(ValueError):
         Store("https://example.supabase.co", "sb_publishable_x")
+
+
+def test_a_key_pasted_with_spaces_or_a_new_line_still_works():
+    assert Store("https://example.supabase.co\n", f" {KEY}\n")._key == KEY
+
+
+def test_a_broken_key_is_rejected_without_showing_it():
+    with pytest.raises(ValueError) as caught:
+        Store("https://example.supabase.co", "sb_secret_a\nb")
+    assert "sb_secret_a" not in str(caught.value)

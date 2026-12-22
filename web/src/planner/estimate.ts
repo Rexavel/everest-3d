@@ -1,4 +1,4 @@
-import type { Mountain } from "@/lib/types";
+import type { RouteStop } from "@/lib/routeStops";
 import { EXPEDITION_DAYS, TERRAIN } from "./sections";
 
 export type Pace = "relaxed" | "average" | "fast";
@@ -26,18 +26,14 @@ const within = (value: number, low: number, high: number, fallback: number) =>
   Number.isFinite(value) ? Math.min(high, Math.max(low, value)) : fallback;
 const halfHours = (hours: number) => Math.max(0.5, Math.round(hours * 2) / 2);
 
-function middleHours(
-  { path, route }: Mountain,
-  from: number,
-  { pace, packKg, oxygen }: PlannerInputs,
-  weather?: { windMs: number; snowfallCm: number },
-): number {
-  const [start, end] = [route.checkpoints[from], route.checkpoints[from + 1]];
-  let km = 0;
-  for (let i = start.pointIndex + 1; i <= end.pointIndex; i++) {
-    const [a, b] = [path[i - 1], path[i]];
-    km += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 10;
-  }
+export interface AheadWeather {
+  windMs: number;
+  /** Over the previous 24 hours. */
+  snowfallCm: number;
+}
+
+function middleHours(stops: RouteStop[], from: number, { pace, packKg, oxygen }: PlannerInputs, weather?: AheadWeather): number {
+  const [start, end] = [stops[from], stops[from + 1]];
   const climb = Math.max(0, end.elevationM - start.elevationM);
   const averageKm = (start.elevationM + end.elevationM) / 2000;
   // Thin air: about a tenth slower for each 1,000 m above 1,500 m.
@@ -47,7 +43,7 @@ function middleHours(
   const wind = 0.03 * Math.max(0, within(weather?.windMs ?? 0, 0, 100, 0) - 10);
   const snow = 0.02 * within(weather?.snowfallCm ?? 0, 0, 100, 0);
   const slowed = Math.min(1.6, 1 + wind + snow);
-  return ((km / KM_PER_HOUR + climb / CLIMB_M_PER_HOUR) / altitude) * (TERRAIN[end.id] ?? 1) * PACE[pace] * pack * thinAir * slowed;
+  return ((start.kmToNext / KM_PER_HOUR + climb / CLIMB_M_PER_HOUR) / altitude) * (TERRAIN[end.id] ?? 1) * PACE[pace] * pack * thinAir * slowed;
 }
 
 const toRange = (middle: number): HoursRange => {
@@ -57,21 +53,21 @@ const toRange = (middle: number): HoursRange => {
 
 /** Climbing time to the next checkpoint, or null at the last one. */
 export function estimateSection(
-  mountain: Mountain,
+  stops: RouteStop[],
   from: number,
   inputs: PlannerInputs,
-  weather?: { windMs: number; snowfallCm: number },
+  weather?: AheadWeather,
 ): HoursRange | null {
-  if (from >= mountain.route.checkpoints.length - 1) return null;
-  return toRange(middleHours(mountain, from, inputs, weather));
+  if (from >= stops.length - 1) return null;
+  return toRange(middleHours(stops, from, inputs, weather));
 }
 
-/** Climbing time to the last checkpoint, without rests between camps or weather delays. */
-export function estimateToEnd(mountain: Mountain, from: number, inputs: PlannerInputs): HoursRange | null {
-  const last = mountain.route.checkpoints.length - 1;
+/** Climbing time to the last checkpoint, without rests between camps. The weather is for the next section only. */
+export function estimateToEnd(stops: RouteStop[], from: number, inputs: PlannerInputs, weather?: AheadWeather): HoursRange | null {
+  const last = stops.length - 1;
   if (from >= last) return null;
   let middle = 0;
-  for (let i = from; i < last; i++) middle += middleHours(mountain, i, inputs);
+  for (let i = from; i < last; i++) middle += middleHours(stops, i, inputs, i === from ? weather : undefined);
   return toRange(middle);
 }
 

@@ -8,7 +8,7 @@ Follow the South Col route up Everest in 3D, from Base Camp to the summit, one c
 
 ## What it does
 
-- Shows the current weather and a 7-day forecast at each camp, corrected with real Everest station readings
+- Shows the current weather and a 7-day forecast at each camp's real altitude, checked against Everest weather stations and corrected up to Camp 2
 - Matches the sun, clouds, snow and wind to the time you choose
 - Estimates climbing times from pace, pack weight, oxygen and forecast
 - Shows rock, snow and ice, late-afternoon light, valley clouds and snow blowing off the summit
@@ -64,7 +64,7 @@ The shape of the mountain, the route, and where rock and snow lie come from real
 
 ## How the weather works
 
-A scheduled GitHub job runs `ml/everest_weather/job.py` every three hours. It takes the Open-Meteo forecast at each camp's real altitude, corrects it, and saves it in Supabase. `ml/corrections.md` shows how much the correction helps on dates it wasn't fitted to.
+A scheduled GitHub job runs `ml/everest_weather/job.py` every three hours. It takes the GFS forecast from Open-Meteo at each camp's real altitude, corrects it where that has been shown to help, and saves it in Supabase. `ml/corrections.md` shows how much the correction helps on dates it wasn't fitted to.
 
 ```bash
 cd ml

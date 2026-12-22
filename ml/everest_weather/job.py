@@ -11,6 +11,8 @@ from .store import Store
 
 STEP = timedelta(hours=3)
 DAYS = 7
+# The day before is saved too, so the site can add up the last 24 hours of snow from the first step.
+PAST_STEPS = 8
 ARCHIVE_STEP = timedelta(hours=6)
 ARCHIVE_STEPS = 8
 ANALYSIS_STEPS = 12
@@ -34,7 +36,7 @@ def run(now, fetch, store):
     start = _floor(now, STEP)
     forecasts = []
     for checkpoint in checkpoints:
-        for i in range(int(timedelta(days=DAYS) / STEP) + 1):
+        for i in range(-PAST_STEPS, int(timedelta(days=DAYS) / STEP) + 1):
             time = start + STEP * i
             # Each hour's snowfall covers the hour before it, so add up the whole step.
             snow = sum(hours[checkpoint, time - timedelta(hours=h)].snowfall_cm for h in range(3))

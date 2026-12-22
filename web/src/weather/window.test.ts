@@ -16,6 +16,12 @@ test("the high end of the wind range must be low too", () => {
   expect(summitWindows(sampleForecast(() => ({ windMs: 5, windHighMs: 14 })), "summit")).toEqual([]);
 });
 
-test("recent heavy snow rules a window out", () => {
-  expect(summitWindows(sampleForecast(() => ({ windHighMs: 5, snowfallCm: 1 })), "summit").every((w) => w.to < 8)).toBe(true);
+test("steady heavy snow never shows a window, even at the start", () => {
+  expect(summitWindows(sampleForecast(() => ({ windHighMs: 5, snowfallCm: 1 })), "summit")).toEqual([]);
+});
+
+test("steps without a full day of snow history are never marked", () => {
+  const forecast = sampleForecast(() => ({ windHighMs: 5 }));
+  forecast.snowDayCm.summit = forecast.snowDayCm.summit.map((v, i) => (i < 7 ? null : v));
+  expect(summitWindows(forecast, "summit")).toEqual([{ from: 7, to: 56 }]);
 });

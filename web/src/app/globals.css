@@ -677,6 +677,28 @@ input[type="range"]::-moz-range-thumb {
   margin: 24px -12px;
 }
 
+.fallback .panel,
+.fallback .planner {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: none;
+}
+
+.fallback .panel .extra {
+  display: block;
+}
+
+.fallback .timeline {
+  margin: 24px 0;
+}
+
+.fallback .credits {
+  margin-top: 32px;
+}
+
 .opening .credits {
   margin-top: 4px;
 }
@@ -820,7 +842,7 @@ input[type="range"]::-moz-range-thumb {
 /* Phones on their side: one slim row of controls, and the route opens as a sheet */
 @media (max-height: 500px) {
   :root {
-    --dock: 138px;
+    --dock: 154px;
   }
 
   .opening {
@@ -899,16 +921,13 @@ input[type="range"]::-moz-range-thumb {
     margin: 0;
   }
 
-  .timeline .age,
   .extras,
   .panel .extra {
     display: none;
   }
 
-  .timeline .age[data-old="true"],
-  .dock[data-open="true"] .extras,
-  .dock[data-open="true"] .age {
-    display: block;
+  .dock[data-open="true"] .extras {
+    display: flex;
   }
 
   .extras {
@@ -952,7 +971,7 @@ input[type="range"]::-moz-range-thumb {
   .view-controls {
     top: auto;
     right: 236px;
-    bottom: calc(var(--dock) - 52px);
+    bottom: calc(var(--dock) - 58px);
   }
 
   .view-controls .return {

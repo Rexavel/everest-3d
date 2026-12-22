@@ -1,4 +1,3 @@
-import { snowInPreviousDay } from "./timeline";
 import type { Forecast } from "./types";
 
 /** Many teams look for summit winds under 30 mph: https://www.outsideonline.com/1813511/summit-weather-windows-everest-too-narrow-safety/ */
@@ -17,7 +16,8 @@ export function summitWindows(forecast: Forecast, checkpointId: string): { from:
     const calm =
       i < steps.length &&
       steps[i].windHighMs <= WINDOW_WIND_MS &&
-      snowInPreviousDay(forecast, checkpointId, i) <= WINDOW_SNOW_CM;
+      // Unknown snow is not treated as none.
+      (forecast.snowDayCm[checkpointId][i] ?? Infinity) <= WINDOW_SNOW_CM;
     if (calm) from ??= i;
     else if (from !== null) {
       if ((i - 1 - from) * stepHours >= WINDOW_HOURS) windows.push({ from, to: i - 1 });

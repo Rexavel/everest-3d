@@ -66,18 +66,20 @@ def test_one_run_saves_everything():
     store = MemoryStore()
     run(NOW, fetch, store)
     assert store.newest()["issued_at"] == NOW
-    # Seven days in 3-hour steps for eight camps, under the API's 1,000-row limit.
-    assert store.count("forecasts") == 8 * 57
+    # Seven days in 3-hour steps for eight camps, plus the day before for snow totals.
+    # Together they stay under the API's 1,000-row limit.
+    assert store.count("forecasts") == 8 * (57 + 8)
     assert store.count("forecast_archive") == 8 * 8 * 2
     assert store.count("analyses") == 8 * 12
 
 
-def test_forecast_starts_at_or_before_now():
+def test_forecast_covers_the_day_before_and_the_week_after():
     store = MemoryStore()
     run(NOW, fetch, store)
     times = sorted({k[2] for k in store.tables["forecasts"]})
-    assert times[0] <= NOW < times[1]
-    assert times[-1] - times[0] == timedelta(days=7)
+    assert times[8] <= NOW < times[9]
+    assert times[-1] - times[8] == timedelta(days=7)
+    assert times[8] - times[0] == timedelta(days=1)
 
 
 def test_snow_is_added_up_over_each_step():

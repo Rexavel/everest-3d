@@ -10,16 +10,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SAVED = Path(__file__).with_name("corrections.json")
-STATIONS = {"base-camp": 5315, "camp-2": 6464, "south-col": 7945}
+STATIONS = {"base-camp": 5315, "camp-2": 6464, "south-col": 7945, "bishop-rock": 8810}
+# Ranges grow by up to a fifth between stations, where nothing was measured. This is our own estimate.
+WIDER_BETWEEN = 0.2
+FAR_FROM_STATION_M = 700
 
 
 @dataclass(frozen=True)
 class Correction:
     temperature_offset_c: float
     wind_factor: float
-    # Four out of five errors on unseen dates were smaller than these.
-    temperature_spread_c: float
-    wind_spread_ms: float
+    # On unseen dates, about one reading in ten was further below or above the forecast than these.
+    temperature_below_c: float
+    temperature_above_c: float
+    wind_below_ms: float
+    wind_above_ms: float
 
 
 def load_calibration():
@@ -47,9 +52,18 @@ def _mean_error(pairs, change):
 def _candidates(rows, station):
     warm = _pairs(rows, station, "fit", "c")
     windy = _pairs(rows, station, "fit", "ms")
+    if not warm or not windy:
+        return 0.0, 1.0  # Too little data to correct, but enough to size the range.
     offset = sum(real - forecast for real, forecast in warm) / len(warm)
     factor = sum(real for real, _ in windy) / sum(forecast for _, forecast in windy)
     return offset, factor
+
+
+def _tails(gaps):
+    """How far below and above the forecast real readings go, leaving out a tenth at each end."""
+    gaps = sorted(gaps)
+    tenth = len(gaps) // 10
+    return max(0.1, -gaps[tenth]), max(0.1, gaps[-tenth - 1])
 
 
 def fit(rows):
@@ -62,11 +76,10 @@ def fit(rows):
             offset = 0.0
         if _mean_error(windy, lambda w: w * factor) >= _mean_error(windy, lambda w: w):
             factor = 1.0
-        spread = lambda errors: sorted(errors)[int(len(errors) * 0.8)]
         result[station] = Correction(
             offset, factor,
-            spread([abs(real - forecast - offset) for real, forecast in warm]),
-            spread([abs(real - forecast * factor) for real, forecast in windy]),
+            *_tails([real - forecast - offset for real, forecast in warm]),
+            *_tails([real - forecast * factor for real, forecast in windy]),
         )
     return result
 
@@ -98,7 +111,12 @@ def correction_for(elevation_m, saved=None):
         if elevation_m <= high:
             t = (elevation_m - low) / (high - low)
             a, b = asdict(a), asdict(b)
-            return Correction(**{k: a[k] * (1 - t) + b[k] * t for k in a})
+            wider = 1 + WIDER_BETWEEN * min(1, min(elevation_m - low, high - elevation_m) / FAR_FROM_STATION_M)
+            blended = {k: a[k] * (1 - t) + b[k] * t for k in a}
+            return Correction(**{
+                k: v * wider if k.endswith(("below_c", "above_c", "below_ms", "above_ms")) else v
+                for k, v in blended.items()
+            })
     return known[-1][1]
 
 
@@ -110,19 +128,24 @@ def main():
     lines = [
         "# Forecast correction", "",
         "Average error on dates that were not used for fitting, for short-range GFS forecasts at altitude.", "",
-        "| Station | Temperature before | After | Wind before | After | Offset | Wind factor |",
-        "|---|---|---|---|---|---|---|",
+        "| Station | Temperature before | After | Wind before | After | Offset | Wind factor | Average wind still missed |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for name, c in fitted.items():
         before, after = errors(rows, name)
+        windy = _pairs(rows, name, "test", "ms")
+        missed = sum(real - forecast * c.wind_factor for real, forecast in windy) / len(windy)
         lines.append(
             f"| {name} | {before['temperature']:.1f}°C | {after['temperature']:.1f}°C | {before['wind']:.1f} m/s "
-            f"| {after['wind']:.1f} m/s | {c.temperature_offset_c:+.1f}°C | x{c.wind_factor:.2f} |"
+            f"| {after['wind']:.1f} m/s | {c.temperature_offset_c:+.1f}°C | x{c.wind_factor:.2f} | {missed:+.1f} m/s |"
         )
     lines += [
         "", "Dates: Base Camp and Camp 2 were fitted on 2022 and tested on 2023. South Col was fitted on "
         "May-August 2022 and tested on September-November 2022, the only later wind data. A correction that "
         "did not help on its test dates was dropped, so these results are slightly favourable.", "",
+        "Bishop Rock (8,810 m) has wind data only for May-July 2022, too little to fit a correction. It is used "
+        "to size the range near the summit. A plus in the last column means real wind is stronger than forecast. "
+        "Ranges reach further up than down where that happens.", "",
         "Station readings: NGS Mount Everest AWS Network, https://doi.org/10.5281/zenodo.18849098 (CC BY 4.0). "
         "No endorsement by National Geographic is implied. Forecasts: Open-Meteo.com (CC BY 4.0).",
     ]

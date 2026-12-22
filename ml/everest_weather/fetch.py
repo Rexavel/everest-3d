@@ -8,6 +8,8 @@ from .altitude import BadForecast, at_altitude, wind_direction_at
 from .correction import correction_for
 
 LEVELS = (300, 400, 500, 600)
+# Named on purpose. The correction was fitted on GFS, and Open-Meteo's default model is a different one.
+MODEL = "gfs_seamless"
 _AT_LEVELS = ("geopotential_height", "temperature", "wind_speed", "wind_direction")
 VARIABLES = [f"{kind}_{level}hPa" for kind in _AT_LEVELS for level in LEVELS] + ["snowfall", "cloud_cover"]
 # Forecasts get less certain with time. Ranges widen by a tenth per day, which is our own estimate
@@ -40,7 +42,7 @@ def forecast_url(checkpoints):
     query = {
         "latitude": joined("lat"), "longitude": joined("lon"), "elevation": joined("elevationM"),
         "hourly": ",".join(VARIABLES), "past_days": 3, "forecast_days": 8,
-        "wind_speed_unit": "ms", "timezone": "GMT",
+        "wind_speed_unit": "ms", "timezone": "GMT", "models": MODEL,
     }
     return "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(query, safe=",")
 
@@ -73,8 +75,8 @@ def _hours(checkpoint, place, now):
         wind = at_altitude(heights, level("wind_speed"), altitude) * fix.wind_factor
         yield Hour(
             checkpoint["id"], valid_time,
-            temperature, temperature - fix.temperature_spread_c * wider, temperature + fix.temperature_spread_c * wider,
-            wind, max(0.0, wind - fix.wind_spread_ms * wider), wind + fix.wind_spread_ms * wider,
+            temperature, temperature - fix.temperature_below_c * wider, temperature + fix.temperature_above_c * wider,
+            wind, max(0.0, wind - fix.wind_below_ms * wider), wind + fix.wind_above_ms * wider,
             wind_direction_at(heights, level("wind_speed"), level("wind_direction"), altitude),
             max(0.0, hourly["snowfall"][i]), min(100.0, max(0.0, hourly["cloud_cover"][i])),
         )

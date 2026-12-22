@@ -4,6 +4,15 @@ export const START = Date.UTC(2026, 11, 22, 9);
 const HOUR = 3_600_000;
 export const IDS = ["base-camp", "camp-1", "camp-2", "camp-3", "camp-4", "balcony", "south-summit", "summit"];
 
+/** As if the day before had the same snowfall as the first step. */
+const snowDays = (stops: Forecast["stops"]) =>
+  Object.fromEntries(
+    Object.entries(stops).map(([id, steps]) => [
+      id,
+      steps.map((_, i) => Array.from({ length: 8 }, (_, back) => steps[Math.max(0, i - back)].snowfallCm).reduce((a, b) => a + b)),
+    ]),
+  );
+
 /** A made-up forecast: calm at the summit for steps 16 to 24, windy otherwise. */
 export function sampleForecast(change: (c: Conditions, step: number, id: string) => Partial<Conditions> = () => ({}), start = START): Forecast {
   const times = Array.from({ length: 57 }, (_, i) => new Date(start + i * 3 * HOUR).toISOString());
@@ -20,5 +29,5 @@ export function sampleForecast(change: (c: Conditions, step: number, id: string)
       }),
     ]),
   );
-  return { issuedAt: new Date(start + 0.4 * HOUR).toISOString(), times, stops };
+  return { issuedAt: new Date(start + 0.4 * HOUR).toISOString(), times, stops, snowDayCm: snowDays(stops) };
 }

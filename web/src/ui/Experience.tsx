@@ -10,21 +10,20 @@ import { Snow } from "@/effects/Snow";
 import { WhooshDriver } from "@/effects/WhooshDriver";
 import { createWhoosh } from "@/effects/whoosh";
 import { loadMountain } from "@/lib/loadMountain";
-import type { Checkpoint, Mountain } from "@/lib/types";
-import type { PlannerInputs } from "@/planner/estimate";
+import type { RouteStop } from "@/lib/routeStops";
+import type { Mountain } from "@/lib/types";
 import { DEMO_STORM, average, sceneAt } from "@/weather/conditions";
 import { sunDirection } from "@/weather/sun";
-import { conditionsAt, snowInPreviousDay } from "@/weather/timeline";
-import { useForecast, useNow } from "@/weather/useForecast";
-import { summitWindows } from "@/weather/window";
+import { conditionsAt } from "@/weather/timeline";
+import { useWeatherView } from "@/weather/useWeatherView";
 import { CheckpointPanel } from "./CheckpointPanel";
 import { Controls } from "./Controls";
 import { Fallback } from "./Fallback";
 import { FpsMeter } from "./FpsMeter";
 import { Opening } from "./Opening";
 import { PlannerPanel } from "./PlannerPanel";
-import { TimeSlider } from "./TimeSlider";
 import { WeatherSummary } from "./WeatherSummary";
+import { WeatherTimeline } from "./WeatherTimeline";
 import { canShow3D, useReducedMotion, useSmallDevice } from "./environment";
 
 const Scene = dynamic(() => import("@/scene/Scene"), { ssr: false });
@@ -52,13 +51,14 @@ function Ready({ onReady }: { onReady(): void }) {
 
 interface StageProps {
   mountain: Mountain;
+  stops: RouteStop[];
   store: CameraStore;
   wantsSound: boolean;
   onWantsSound(wanted: boolean): void;
   onFail(): void;
 }
 
-function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps) {
+function Stage({ mountain, stops, store, wantsSound, onWantsSound, onFail }: StageProps) {
   const { mode, index, goTo, begin, next, prev, seeAll, returnToRoute } = useStore(store);
   const reducedMotion = useReducedMotion();
   const small = useSmallDevice();
@@ -69,7 +69,6 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
   const [whoosh] = useState(() => createWhoosh());
   const nextButton = useRef<HTMLButtonElement>(null);
   const started = mode !== "opening";
-  const checkpoints = mountain.route.checkpoints;
 
   // The scene can disappear mid-flight, for example if the graphics card fails.
   useEffect(
@@ -80,40 +79,21 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
     [whoosh],
   );
 
-  const weather = useForecast();
-  const forecast = weather.status === "ready" ? weather.forecast : null;
-  const now = useNow();
-  const [step, setStep] = useState<number | null>(null);
+  const view = useWeatherView(stops, index);
+  const { forecast, conditions, timeMs } = view;
   const [storm, setStorm] = useState(false);
-  const [inputs, setInputs] = useState<PlannerInputs>({ pace: "average", packKg: 8, oxygen: true });
-  const timeMs = forecast && step !== null ? Date.parse(forecast.times[step]) : now;
   const wide = mode === "opening" || index < 0 || mode === "overview";
 
-  const conditions = useMemo(
-    () => (forecast && index >= 0 ? conditionsAt(forecast, checkpoints[index].id, timeMs) : null),
-    [forecast, checkpoints, index, timeMs],
-  );
-  const windows = useMemo(
-    () => (forecast ? summitWindows(forecast, checkpoints[checkpoints.length - 1].id) : []),
-    [forecast, checkpoints],
-  );
   // What the scene shows. The demo storm changes only this, never the numbers.
   const shown = useMemo(() => {
     if (!forecast && !storm) return { weather: null, sun: null };
-    const { lat, lon } = checkpoints[checkpoints.length - 1];
+    const { lat, lon } = stops[stops.length - 1];
     const sun = sunDirection(timeMs, lat, lon);
     const chosen = storm
       ? DEMO_STORM
-      : wide ? average(checkpoints.map((c) => conditionsAt(forecast!, c.id, timeMs))) : conditions!;
+      : wide ? average(stops.map((c) => conditionsAt(forecast!, c.id, timeMs))) : conditions!;
     return { weather: sceneAt(chosen, sun), sun };
-  }, [forecast, storm, wide, conditions, checkpoints, timeMs]);
-  // The next section is climbed towards the next camp, so use the weather there.
-  const ahead = useMemo(() => {
-    const next = checkpoints[Math.max(0, index) + 1];
-    if (!forecast || !next) return undefined;
-    const at = forecast.times.findLastIndex((t) => Date.parse(t) <= timeMs);
-    return { windMs: conditionsAt(forecast, next.id, timeMs).windMs, snowfallCm: snowInPreviousDay(forecast, next.id, Math.max(0, at)) };
-  }, [forecast, checkpoints, index, timeMs]);
+  }, [forecast, storm, wide, conditions, stops, timeMs]);
 
   const markReady = useCallback(() => setReady(true), []);
 
@@ -146,7 +126,7 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
   }, [started, next, prev, seeAll]);
 
   return (
-    <main className="stage" data-mode={mode} data-checkpoint={checkpoints[index]?.id}>
+    <main className="stage" data-mode={mode} data-checkpoint={stops[index]?.id}>
       <div className="view">
         <SceneBoundary onError={onFail}>
           <Scene mountain={mountain} detailed={!small} reducedMotion={reducedMotion} weather={shown.weather} sun={shown.sun} activeIndex={index} onSelect={goTo} onContextLost={onFail}>
@@ -159,8 +139,8 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
         <div className="veil" data-covered={veiled} />
         <FpsMeter />
         {started && index >= 0 && (
-          <CheckpointPanel mountain={mountain} index={index}>
-            {conditions && <WeatherSummary conditions={conditions} timeMs={timeMs} isNow={step === null} />}
+          <CheckpointPanel stops={stops} index={index}>
+            {conditions && <WeatherSummary conditions={conditions} timeMs={timeMs} isNow={view.isNow} />}
           </CheckpointPanel>
         )}
         {storm && (
@@ -190,18 +170,8 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
           storm={storm}
           onToggleStorm={() => setStorm(!storm)}
           small={small}
-          timeline={
-            forecast ? (
-              <TimeSlider forecast={forecast} windows={windows} step={step} now={now} onStep={setStep} />
-            ) : (
-              <p className="timeline no-weather" role="status">
-                {weather.status === "loading"
-                  ? "Loading the forecast"
-                  : "Weather is unavailable right now. The route and time estimates still work."}
-              </p>
-            )
-          }
-          planner={<PlannerPanel mountain={mountain} index={index} inputs={inputs} weather={ahead} onChange={setInputs} />}
+          timeline={<WeatherTimeline view={view} />}
+          planner={<PlannerPanel stops={stops} index={index} inputs={view.inputs} weather={view.ahead} onChange={view.setInputs} />}
         />
       ) : (
         <Opening
@@ -222,11 +192,11 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
 interface ExperienceProps {
   dataUrl: string;
   /** Sent with the page, so the route can be listed even if nothing else loads. */
-  checkpoints: Checkpoint[];
+  stops: RouteStop[];
   imageYear: number;
 }
 
-export function Experience({ dataUrl, checkpoints, imageYear }: ExperienceProps) {
+export function Experience({ dataUrl, stops, imageYear }: ExperienceProps) {
   const [loaded, setLoaded] = useState<{ mountain: Mountain; store: CameraStore } | null>(null);
   const [problem, setProblem] = useState<"failed" | "unsupported" | null>(null);
   // Kept here because the opening screen is replaced when loading finishes.
@@ -249,8 +219,8 @@ export function Experience({ dataUrl, checkpoints, imageYear }: ExperienceProps)
     };
   }, [dataUrl, fail]);
 
-  if (problem) return <Fallback reason={problem} checkpoints={checkpoints} imageYear={imageYear} />;
-  if (loaded) return <Stage {...loaded} wantsSound={wantsSound} onWantsSound={setWantsSound} onFail={fail} />;
+  if (problem) return <Fallback reason={problem} stops={stops} imageYear={imageYear} />;
+  if (loaded) return <Stage {...loaded} stops={stops} wantsSound={wantsSound} onWantsSound={setWantsSound} onFail={fail} />;
   return (
     <main className="stage" data-mode="opening">
       <div className="view" />

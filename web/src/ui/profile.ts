@@ -1,3 +1,4 @@
+import { withDistances } from "@/lib/routeStops";
 import type { Mountain } from "@/lib/types";
 
 export interface ProfilePoint {
@@ -53,11 +54,9 @@ export function nextSection(mountain: Mountain, index: number) {
   const { checkpoints } = mountain.route;
   const next = checkpoints[index + 1];
   if (!next) return null;
-  const along = distances(mountain);
-  const units = along[next.pointIndex] - along[checkpoints[index].pointIndex];
   return {
     name: next.name,
-    distanceKm: units / 10,
+    distanceKm: withDistances(mountain.route)[index].kmToNext,
     climbM: Math.round(next.elevationM - checkpoints[index].elevationM),
   };
 }

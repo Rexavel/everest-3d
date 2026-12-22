@@ -183,6 +183,10 @@ These are archived short-range forecasts, so real errors several days ahead will
 
 Showing the raw surface wind would make the summit look calm in dangerous conditions, so this belongs in the first weather release.
 
+### Forecast model
+
+The job asks Open-Meteo for GFS by name (`gfs_seamless`), because the correction and ranges were checked against GFS. The first runs on 2026-12-22 used Open-Meteo's default model by mistake. **Stage 3 scoring must ignore archive rows issued before the fix was deployed.**
+
 ### Summit windows
 
 A day is highlighted when predicted wind and snowfall stay below limits displayed on the page. Limits will come from published sources, cited in the About page. The label is "lower wind and snow forecast", never "safe" or "go".

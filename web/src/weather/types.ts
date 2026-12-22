@@ -18,4 +18,6 @@ export interface Forecast {
   times: string[];
   /** One entry per time, for each checkpoint id. */
   stops: Record<string, Conditions[]>;
+  /** Snowfall over the 24 hours before each time. Null when part of that day is unknown. */
+  snowDayCm: Record<string, (number | null)[]>;
 }
