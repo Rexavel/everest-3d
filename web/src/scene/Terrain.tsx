@@ -12,6 +12,24 @@ const MEDIUM_DISTANCE = 40;
 const FAR_DISTANCE = 100;
 const EDGE_FADE = 14;
 
+const GRAIN = /* glsl */ `
+  float groundHash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float groundNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(groundHash(i), groundHash(i + vec3(1, 0, 0)), f.x),
+          mix(groundHash(i + vec3(0, 1, 0)), groundHash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(groundHash(i + vec3(0, 0, 1)), groundHash(i + vec3(1, 0, 1)), f.x),
+          mix(groundHash(i + vec3(0, 1, 1)), groundHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+`;
+
 /** Satellite-coloured ground that dissolves into haze at the edge of the mapped area. */
 function createMaterial(map: Texture, bounds: Mountain["field"]["bounds"]) {
   const material = new MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 });
@@ -25,7 +43,17 @@ function createMaterial(map: Texture, bounds: Mountain["field"]["bounds"]) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vGround;\nuniform vec3 areaMin;\nuniform vec3 areaMax;\nuniform vec3 hazeColour;",
+        "#include <common>\nvarying vec3 vGround;\nuniform vec3 areaMin;\nuniform vec3 areaMax;\nuniform vec3 hazeColour;\n" + GRAIN,
+      )
+      // The satellite image is about 10 m per pixel, so add fine snow texture up close.
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        float nearness = 1.0 - smoothstep(8.0, 45.0, distance(vGround, cameraPosition));
+        if (nearness > 0.0) {
+          float grain = groundNoise(vGround * 2.3) * 0.5 + groundNoise(vGround * 7.1) * 0.3 + groundNoise(vGround * 19.0) * 0.2;
+          diffuseColor.rgb *= 1.0 + (grain - 0.5) * 0.34 * nearness;
+        }`,
       )
       .replace(
         "#include <opaque_fragment>",
