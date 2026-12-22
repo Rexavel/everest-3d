@@ -8,7 +8,7 @@ export function assembleMountain(
   meta: TerrainMeta,
   route: RouteData,
   heights: ArrayBuffer,
-  imageUrl: string,
+  baseUrl: string,
 ): Mountain {
   if (heights.byteLength !== meta.cols * meta.rows * 2) {
     throw new Error("The terrain file is incomplete");
@@ -19,9 +19,15 @@ export function assembleMountain(
     const [x, , z] = project(lon, lat, 0, meta);
     return [x, field.heightAt(x, z) + lift, z];
   };
+  const images = {
+    surface: `${baseUrl}/surface.webp`,
+    rock: `${baseUrl}/rock-detail.webp`,
+    snow: `${baseUrl}/snow-detail.webp`,
+    skyView: `${baseUrl}/sky-view.webp`,
+  };
   const path = route.points.map(([lon, lat]) => onTerrain(lon, lat, ROUTE_LIFT));
   const stops = route.checkpoints.map((c) => onTerrain(...route.points[c.pointIndex], 0));
-  return { meta, route, field, path, stops, imageUrl };
+  return { meta, route, field, path, stops, images };
 }
 
 async function get(url: string, label: string) {
@@ -41,5 +47,5 @@ export async function loadMountain(baseUrl: string): Promise<Mountain> {
     loadRoute(baseUrl),
     get(`${baseUrl}/heights.bin`, "terrain").then((r) => r.arrayBuffer()),
   ]);
-  return assembleMountain(meta, route, heights, `${baseUrl}/surface.webp`);
+  return assembleMountain(meta, route, heights, baseUrl);
 }

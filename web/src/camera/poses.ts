@@ -9,8 +9,8 @@ export interface Pose {
 /** 60 m above the terrain. */
 export const MIN_CLEARANCE = 0.6;
 
-const VIEW_BACK = 12;
-const VIEW_UP = 3;
+const VIEW_BACK = 8;
+const VIEW_UP = 2;
 const SCREEN_MARGIN = 0.12;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -78,7 +78,7 @@ export function checkpointPose(index: number, { path, stops, field, route }: Mou
       const x = stop[0] + Math.cos(heading + turn) * VIEW_BACK;
       const z = stop[2] + Math.sin(heading + turn) * VIEW_BACK;
       const y = Math.max(stop[1] + VIEW_UP + extraHeight, field.heightAt(x, z) + MIN_CLEARANCE * 2);
-      const pose: Pose = { position: [x, y, z], target: [stop[0], stop[1] + 1.6, stop[2]] };
+      const pose: Pose = { position: [x, y, z], target: [stop[0], stop[1] + 1, stop[2]] };
       best ??= pose;
       if (sightIsClear(pose.position, stop, field)) return pose;
     }

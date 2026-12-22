@@ -270,6 +270,16 @@ ERA5 is published about 5 days late, so the live model uses Open-Meteo's last 3 
 - **Close-ups:** 30 m terrain looks soft near the ground, so each camp gets a small modelled ground patch.
 - **MapAnything:** one Base Camp experiment in stage 5, using the Apache-licensed checkpoint and photos we may reuse. The Blender camp is the fallback, so this cannot block a release.
 
+### Realism upgrade (2026-12-22)
+
+Brought forward from stage 4 at the owner's request:
+
+- Rock, snow and ice textures, chosen from satellite colour and steepness.
+- Fixed late-afternoon sun, natural shadowing in valleys, haze, valley clouds and summit snow.
+- Blender camps, flags and climbers, at about seven times life size.
+
+Stage 2 will replace the fixed sun and decorative clouds with live conditions. The High Mountain Asia 8 m elevation data (NSIDC) could sharpen the terrain, once its coverage of Everest and its terms are checked. A photo-based Base Camp stays a stage 5 experiment.
+
 ### Performance targets
 
 | Target | Desktop | Phone |

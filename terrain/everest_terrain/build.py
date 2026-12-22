@@ -11,6 +11,7 @@ from .geo import distance_m
 from .heights import encode_heights, read_grid
 from .imagery import build_image
 from .route import fetch_way, join_ways, snap_checkpoints
+from .surface import save_detail, save_sky_view
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "cache"
@@ -21,7 +22,8 @@ def download(url):
     path = CACHE / url.rsplit("/", 1)[-1]
     if not path.exists():
         partial = path.with_suffix(".part")
-        with urllib.request.urlopen(url, timeout=120) as response, partial.open("wb") as out:
+        request = urllib.request.Request(url, headers={"User-Agent": "terrain-builder/1.0"})
+        with urllib.request.urlopen(request, timeout=120) as response, partial.open("wb") as out:
             shutil.copyfileobj(response, out)
         partial.rename(path)
     return path
@@ -76,6 +78,13 @@ def main():
     grid = read_grid(tiles, config.BOUNDS, config.COLS, config.ROWS)
     encoded, lo, hi = encode_heights(grid)
     (OUTPUT / "heights.bin").write_bytes(encoded.tobytes())
+    cell_m = distance_m(
+        (config.BOUNDS["west"], config.BOUNDS["south"]),
+        (config.BOUNDS["west"], config.BOUNDS["north"]),
+    ) / (config.ROWS - 1)
+    save_sky_view(grid, cell_m, OUTPUT / "sky-view.webp")
+    for name, urls in config.DETAIL.items():
+        save_detail(*map(download, urls), OUTPUT / f"{name}-detail.webp")
     meta = {
         "cols": config.COLS, "rows": config.ROWS, **config.BOUNDS,
         "minM": round(lo, 3), "maxM": round(hi, 3), "imageYear": config.IMAGE_YEAR,

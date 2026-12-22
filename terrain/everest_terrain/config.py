@@ -39,3 +39,10 @@ CHECKPOINTS = [
     _cp("south-summit", "South Summit", 8749, 27.9850, 86.9254),
     _cp("summit", "Summit", 8848.86, 27.9881, 86.9252),
 ]
+
+# Close-up surface detail from Poly Haven (CC0, no credit required).
+_TEXTURE = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{0}/{0}_{1}_1k.jpg"
+DETAIL = {
+    name: [_TEXTURE.format(asset, kind) for kind in ("diff", "nor_gl")]
+    for name, asset in {"rock": "aerial_rocks_02", "snow": "snow_02"}.items()
+}

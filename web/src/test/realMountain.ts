@@ -13,6 +13,6 @@ export function realMountain(): Mountain {
     JSON.parse(file("terrain.json").toString()),
     JSON.parse(file("route.json").toString()),
     heights.buffer.slice(heights.byteOffset, heights.byteOffset + heights.byteLength) as ArrayBuffer,
-    "/data/everest/surface.webp",
+    "/data/everest",
   );
 }

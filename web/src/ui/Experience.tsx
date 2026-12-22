@@ -101,7 +101,7 @@ function Stage({ mountain, store, onFail }: StageProps) {
     <main className="stage" data-mode={mode} data-checkpoint={checkpoints[index]?.id}>
       <div className="view">
         <SceneBoundary onError={onFail}>
-          <Scene mountain={mountain} detailed={!small} activeIndex={index} onSelect={goTo} onContextLost={onFail}>
+          <Scene mountain={mountain} detailed={!small} reducedMotion={reducedMotion} activeIndex={index} onSelect={goTo} onContextLost={onFail}>
             <CameraRig mountain={mountain} store={store} reducedMotion={reducedMotion} onVeil={setVeiled} />
             <Snow count={small ? SNOW.light : SNOW.full} reducedMotion={reducedMotion} />
             <WhooshDriver whoosh={whoosh} store={store} />

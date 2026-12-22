@@ -46,5 +46,6 @@ export interface Mountain {
   path: Vec3[];
   /** Checkpoint positions on the terrain. */
   stops: Vec3[];
-  imageUrl: string;
+  /** Addresses of the ground images. */
+  images: { surface: string; rock: string; snow: string; skyView: string };
 }
