@@ -1,4 +1,5 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
+import { test } from "./weather-fixture";
 
 const NAMES = [
   "Everest Base Camp", "Camp 1", "Camp 2", "Camp 3",

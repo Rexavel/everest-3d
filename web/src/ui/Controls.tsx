@@ -1,4 +1,4 @@
-import { type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import type { Mode } from "@/camera/store";
 import type { Mountain } from "@/lib/types";
 import { Credits } from "./Credits";
@@ -17,6 +17,11 @@ interface ControlsProps {
   onSeeAll(): void;
   onReturn(): void;
   onToggleSound(): void;
+  storm: boolean;
+  onToggleStorm(): void;
+  timeline: ReactNode;
+  planner: ReactNode;
+  small: boolean;
 }
 
 const SWIPE_PX = 24;
@@ -25,6 +30,7 @@ export function Controls(props: ControlsProps) {
   const { mountain, mode, index, soundOn, nextRef } = props;
   const { checkpoints } = mountain.route;
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
   const dragFrom = useRef<number | null>(null);
   const swiped = useRef(false);
 
@@ -43,6 +49,7 @@ export function Controls(props: ControlsProps) {
           {soundOn ? "Mute" : "Unmute"}
         </button>
       </div>
+      {!props.small && plannerOpen && props.planner}
       <div className="dock" data-open={sheetOpen}>
         <button
           type="button"
@@ -85,6 +92,17 @@ export function Controls(props: ControlsProps) {
             Next
           </button>
         </div>
+        {props.timeline}
+        <div className="extras">
+          {!props.small && (
+            <button type="button" aria-expanded={plannerOpen} onClick={() => setPlannerOpen(!plannerOpen)}>
+              Climbing times
+            </button>
+          )}
+          <button type="button" className="storm-button" onClick={props.onToggleStorm}>
+            {props.storm ? "End demo storm" : "Demo storm"}
+          </button>
+        </div>
         <ElevationProfile mountain={mountain} index={index} onSelect={props.onSelect} />
         <div className="sheet-list">
           <RouteList
@@ -95,6 +113,7 @@ export function Controls(props: ControlsProps) {
               props.onSelect(i);
             }}
           />
+          {props.small && props.planner}
         </div>
         <Credits imageYear={mountain.meta.imageYear} />
       </div>

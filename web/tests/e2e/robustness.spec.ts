@@ -1,4 +1,5 @@
-import { type Page, expect, test } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
+import { test } from "./weather-fixture";
 
 const stage = (page: Page) => page.getByRole("main");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -64,7 +65,8 @@ test.describe("with normal motion", () => {
     await expect.poll(() => volume(page)).toBeGreaterThan(0.1);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await arrived(page);
-    await expect.poll(() => volume(page), { timeout: 4000 }).toBeLessThan(0.01);
+    // Only the quiet forecast wind is left.
+    await expect.poll(() => volume(page), { timeout: 4000 }).toBeLessThan(0.03);
   });
 });
 

@@ -3,7 +3,8 @@ export function Credits({ imageYear }: { imageYear: number }) {
     <footer className="credits">
       <p className="notice">Educational only. Not for expedition planning.</p>
       <p>
-        Route <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.{" "}
+        Route <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Weather{" "}
+        <a href="https://open-meteo.com/">Open-Meteo.com</a>.{" "}
         <span className="data-notices">
           <span>Contains modified Copernicus Sentinel data {imageYear}</span>. Terrain{" "}
           <span>
@@ -11,7 +12,9 @@ export function Credits({ imageYear }: { imageYear: number }) {
             provided under COPERNICUS by the European Union and ESA; all rights reserved
           </span>
           . The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability
-          for any use of the Copernicus WorldDEM-30.
+          for any use of the Copernicus WorldDEM-30. Forecasts were corrected using the{" "}
+          <a href="https://doi.org/10.5281/zenodo.18849098">NGS Mount Everest weather station network</a>, which doesn&apos;t endorse
+          this site.
         </span>
       </p>
     </footer>

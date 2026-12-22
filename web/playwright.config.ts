@@ -17,6 +17,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL,
+    actionTimeout: 10_000,
     viewport: { width: 1280, height: 720 },
     contextOptions: { reducedMotion: "reduce" },
     launchOptions: { args: graphics },

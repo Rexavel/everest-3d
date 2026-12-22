@@ -12,11 +12,14 @@ import {
   Vector3,
 } from "three";
 import { motion } from "@/camera/motion";
+import { live } from "@/weather/live";
 import { snowLevels } from "./snowCurve";
 
 /** Snow fills a box this wide, which travels with the camera. */
 const BOX = 22;
-const WIND: [number, number, number] = [0.9, -0.55, 0.35];
+const FALL_SPEED = 0.55;
+const BREEZE = 0.6;
+const GALE = 14;
 
 const flakeVertex = /* glsl */ `
   attribute vec4 seed;
@@ -149,18 +152,22 @@ export function Snow({ count, reducedMotion }: { count: number; reducedMotion: b
   useFrame(({ scene, size }, delta) => {
     const now = performance.now() / 1000;
     const since = motion.arrivedAt === null ? null : now - motion.arrivedAt;
-    const levels = snowLevels(motion.speed, since, reducedMotion);
+    const levels = snowLevels(motion.speed, since, reducedMotion, live);
     const step = Math.min(delta, 0.1);
     // Look the meshes up in the scene: they are changed every frame, outside React.
     const flakeUniforms = (scene.getObjectById(flakes.id) as typeof flakes | undefined)?.material.uniforms;
     if (flakeUniforms) {
       if (!reducedMotion) {
         const offset = flakeUniforms.offset.value as Vector3;
-        offset.x += WIND[0] * step;
-        offset.y += WIND[1] * step;
-        offset.z += WIND[2] * step;
+        const blow = (BREEZE + GALE * live.wind) * step;
+        offset.x -= live.windFrom.x * blow;
+        offset.y -= FALL_SPEED * (1 + live.wind) * step;
+        offset.z -= live.windFrom.z * blow;
       }
-      (flakeUniforms.travel.value as Vector3).set(...motion.direction);
+      // Streaks follow the camera in flight, and the wind at rest.
+      const travel = flakeUniforms.travel.value as Vector3;
+      if (motion.speed > 0.05) travel.set(...motion.direction);
+      else travel.copy(live.windFrom).setY(0.12).normalize();
       flakeUniforms.streak.value = levels.streak;
       flakeUniforms.drift.value = levels.drift;
     }

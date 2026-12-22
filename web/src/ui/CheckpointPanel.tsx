@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { Mountain } from "@/lib/types";
 import { formatMetres, nextSection } from "./profile";
 
@@ -10,7 +10,7 @@ function thinness(mountain: Mountain, index: number) {
   return high === low ? 1 : (high - all[index]) / (high - low);
 }
 
-export function CheckpointPanel({ mountain, index }: { mountain: Mountain; index: number }) {
+export function CheckpointPanel({ mountain, index, children }: { mountain: Mountain; index: number; children?: ReactNode }) {
   const { checkpoints } = mountain.route;
   const checkpoint = checkpoints[index];
   const next = nextSection(mountain, index);
@@ -22,10 +22,11 @@ export function CheckpointPanel({ mountain, index }: { mountain: Mountain; index
       <p className="elevation" style={style}>
         {formatMetres(checkpoint.elevationM)}
       </p>
-      <p className="detail">
+      <p className="detail extra">
         Checkpoint {index + 1} of {checkpoints.length}
       </p>
-      <p className="detail">
+      {children}
+      <p className="detail extra next">
         {next
           ? `Next is ${next.name}: ${next.distanceKm.toFixed(1)} km away, ${formatMetres(next.climbM)} higher`
           : "You've reached the end of the route"}

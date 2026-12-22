@@ -1,32 +1,39 @@
 import { Color, Vector3 } from "three";
 
-/** Late-afternoon sun from the west, raking across the south-west face. */
-export const SUN_DIRECTION = new Vector3(-0.9, 0.46, 0.0).normalize();
-export const SUN_COLOUR = "#fff0dc";
-export const SKY_LIGHT = "#8fb8f2";
-export const GROUND_LIGHT = "#8794a8";
-export const HAZE = "#b9cbe0";
 export const ROUTE_COLOUR = "#ff8a1f";
 
-/** Sky colours, shared by the sky, distant haze and clouds so they always blend. */
-export const atmosphereUniforms = () => ({
-  sunDirection: { value: SUN_DIRECTION },
-  hazeColour: { value: new Color(HAZE) },
+/** Late afternoon in light cloud. Used until a forecast arrives, or if there isn't one. */
+export const DEFAULT_SUN = new Vector3(-0.9, 0.46, 0).normalize();
+
+/**
+ * One set of values shared by the sky, distant haze and clouds, so they always blend.
+ * SceneWeather changes them; materials hold references, so every change shows everywhere.
+ */
+export const atmosphere = {
+  sunDirection: { value: DEFAULT_SUN.clone() },
+  hazeColour: { value: new Color("#b9cbe0") },
   warmColour: { value: new Color("#fff0d8") },
   zenithColour: { value: new Color("#1d4a8c") },
-});
+  cloudLight: { value: new Color("#fff9f0") },
+  cloudShade: { value: new Color("#b4c3d9") },
+  sunGlow: { value: 1 },
+  stars: { value: 0 },
+  hazeDensity: { value: 1 },
+};
 
 export const ATMOSPHERE = /* glsl */ `
   uniform vec3 sunDirection;
   uniform vec3 hazeColour;
   uniform vec3 warmColour;
   uniform vec3 zenithColour;
+  uniform float sunGlow;
+  uniform float hazeDensity;
   vec3 skyColour(vec3 direction) {
     float toSun = max(dot(direction, sunDirection), 0.0);
-    vec3 horizon = mix(hazeColour, warmColour, pow(toSun, 3.0) * 0.75);
+    vec3 horizon = mix(hazeColour, warmColour, pow(toSun, 3.0) * 0.75 * sunGlow);
     float up = max(direction.y, 0.0);
     vec3 sky = mix(horizon, zenithColour, 1.0 - exp(-up * 3.2));
-    return sky + warmColour * (pow(toSun, 60.0) * 0.35 + smoothstep(0.9994, 0.9998, toSun) * 4.0);
+    return sky + warmColour * sunGlow * (pow(toSun, 60.0) * 0.35 + smoothstep(0.9994, 0.9998, toSun) * 4.0);
   }
 `;
 

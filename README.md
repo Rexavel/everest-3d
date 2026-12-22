@@ -8,13 +8,16 @@ Follow the South Col route up Everest in 3D, from Base Camp to the summit, one c
 
 ## What it does
 
+- Shows the current weather and a 7-day forecast at each camp, corrected with real Everest station readings
+- Matches the sun, clouds, snow and wind to the time you choose
+- Estimates climbing times from pace, pack weight, oxygen and forecast
 - Shows rock, snow and ice, late-afternoon light, valley clouds and snow blowing off the summit
 - Flies between eight checkpoints along the real route, with wind and blowing snow
 - Shows the whole route from anywhere, or lets you explore freely
 - Works with a mouse, touch or keyboard, and respects reduced-motion settings
 - Lists the route as text if 3D isn't available
 
-Weather, time estimates and a machine learning forecast are planned. See the [design document](docs/design.md).
+A machine learning forecast is planned. See the [design document](docs/design.md).
 
 ## Run it
 
@@ -59,9 +62,22 @@ Only needed after changing `models/build_camp.py`. You need Blender 5.3.
 
 The shape of the mountain, the route, and where rock and snow lie come from real data. Close-up rock and snow texture, clouds, light, tents and climbers are artistic. Tents and people are drawn about seven times life size so you can see them.
 
+## How the weather works
+
+A scheduled GitHub job runs `ml/everest_weather/job.py` every three hours. It takes the Open-Meteo forecast at each camp's real altitude, corrects it, and saves it in Supabase. `ml/corrections.md` shows how much the correction helps on dates it wasn't fitted to.
+
+```bash
+cd ml
+uv run pytest
+```
+
+Visitors can read the weather tables but not change them. `supabase/tests/access.sh` checks this against the real database.
+
 ## Data credits
 
 - Route: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License
 - Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
 - Satellite image: contains modified Copernicus Sentinel data 2025
 - Close-up rock and snow: [Poly Haven](https://polyhaven.com/), CC0
+- Weather: [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0)
+- Station readings: [NGS Mount Everest AWS Network](https://doi.org/10.5281/zenodo.18849098) (CC BY 4.0). National Geographic doesn't endorse this project.

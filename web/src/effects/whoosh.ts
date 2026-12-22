@@ -86,9 +86,10 @@ export function createWhoosh(makeContext: () => AudioContext = () => new AudioCo
       variation = Math.random() * 2 - 1;
       sound?.pan.pan.setTargetAtTime(variation * 0.35, sound.context.currentTime, SMOOTHING_S);
     },
-    update(speed: number) {
+    /** Called every frame with the camera speed and forecast wind, both 0 to 1. */
+    update(speed: number, wind: number) {
       if (!sound) return;
-      const { gain, filterHz } = whooshLevels(speed, variation);
+      const { gain, filterHz } = whooshLevels(speed, variation, wind);
       const now = sound.context.currentTime;
       sound.gain.gain.setTargetAtTime(muted ? 0 : gain, now, SMOOTHING_S);
       sound.filter.frequency.setTargetAtTime(filterHz, now, SMOOTHING_S);

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { CameraRig } from "@/camera/CameraRig";
 import { motion } from "@/camera/motion";
@@ -11,11 +11,20 @@ import { WhooshDriver } from "@/effects/WhooshDriver";
 import { createWhoosh } from "@/effects/whoosh";
 import { loadMountain } from "@/lib/loadMountain";
 import type { Checkpoint, Mountain } from "@/lib/types";
+import type { PlannerInputs } from "@/planner/estimate";
+import { DEMO_STORM, average, sceneAt } from "@/weather/conditions";
+import { sunDirection } from "@/weather/sun";
+import { conditionsAt, snowInPreviousDay } from "@/weather/timeline";
+import { useForecast, useNow } from "@/weather/useForecast";
+import { summitWindows } from "@/weather/window";
 import { CheckpointPanel } from "./CheckpointPanel";
 import { Controls } from "./Controls";
 import { Fallback } from "./Fallback";
 import { FpsMeter } from "./FpsMeter";
 import { Opening } from "./Opening";
+import { PlannerPanel } from "./PlannerPanel";
+import { TimeSlider } from "./TimeSlider";
+import { WeatherSummary } from "./WeatherSummary";
 import { canShow3D, useReducedMotion, useSmallDevice } from "./environment";
 
 const Scene = dynamic(() => import("@/scene/Scene"), { ssr: false });
@@ -71,6 +80,41 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
     [whoosh],
   );
 
+  const weather = useForecast();
+  const forecast = weather.status === "ready" ? weather.forecast : null;
+  const now = useNow();
+  const [step, setStep] = useState<number | null>(null);
+  const [storm, setStorm] = useState(false);
+  const [inputs, setInputs] = useState<PlannerInputs>({ pace: "average", packKg: 8, oxygen: true });
+  const timeMs = forecast && step !== null ? Date.parse(forecast.times[step]) : now;
+  const wide = mode === "opening" || index < 0 || mode === "overview";
+
+  const conditions = useMemo(
+    () => (forecast && index >= 0 ? conditionsAt(forecast, checkpoints[index].id, timeMs) : null),
+    [forecast, checkpoints, index, timeMs],
+  );
+  const windows = useMemo(
+    () => (forecast ? summitWindows(forecast, checkpoints[checkpoints.length - 1].id) : []),
+    [forecast, checkpoints],
+  );
+  // What the scene shows. The demo storm changes only this, never the numbers.
+  const shown = useMemo(() => {
+    if (!forecast && !storm) return { weather: null, sun: null };
+    const { lat, lon } = checkpoints[checkpoints.length - 1];
+    const sun = sunDirection(timeMs, lat, lon);
+    const chosen = storm
+      ? DEMO_STORM
+      : wide ? average(checkpoints.map((c) => conditionsAt(forecast!, c.id, timeMs))) : conditions!;
+    return { weather: sceneAt(chosen, sun), sun };
+  }, [forecast, storm, wide, conditions, checkpoints, timeMs]);
+  // The next section is climbed towards the next camp, so use the weather there.
+  const ahead = useMemo(() => {
+    const next = checkpoints[Math.max(0, index) + 1];
+    if (!forecast || !next) return undefined;
+    const at = forecast.times.findLastIndex((t) => Date.parse(t) <= timeMs);
+    return { windMs: conditionsAt(forecast, next.id, timeMs).windMs, snowfallCm: snowInPreviousDay(forecast, next.id, Math.max(0, at)) };
+  }, [forecast, checkpoints, index, timeMs]);
+
   const markReady = useCallback(() => setReady(true), []);
 
   const setSound = useCallback(
@@ -91,6 +135,8 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
     if (!started) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
+      // Arrow keys also move sliders and choices, which matter more while one is in use.
+      if (e.target instanceof HTMLInputElement && e.key !== "Escape") return;
       if (e.key === "ArrowRight") next();
       else if (e.key === "ArrowLeft") prev();
       else if (e.key === "Escape") seeAll();
@@ -103,7 +149,7 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
     <main className="stage" data-mode={mode} data-checkpoint={checkpoints[index]?.id}>
       <div className="view">
         <SceneBoundary onError={onFail}>
-          <Scene mountain={mountain} detailed={!small} reducedMotion={reducedMotion} activeIndex={index} onSelect={goTo} onContextLost={onFail}>
+          <Scene mountain={mountain} detailed={!small} reducedMotion={reducedMotion} weather={shown.weather} sun={shown.sun} activeIndex={index} onSelect={goTo} onContextLost={onFail}>
             <CameraRig mountain={mountain} store={store} reducedMotion={reducedMotion} onVeil={setVeiled} />
             <Snow count={small ? SNOW.light : SNOW.full} reducedMotion={reducedMotion} />
             <WhooshDriver whoosh={whoosh} store={store} />
@@ -112,7 +158,16 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
         </SceneBoundary>
         <div className="veil" data-covered={veiled} />
         <FpsMeter />
-        {started && index >= 0 && <CheckpointPanel mountain={mountain} index={index} />}
+        {started && index >= 0 && (
+          <CheckpointPanel mountain={mountain} index={index}>
+            {conditions && <WeatherSummary conditions={conditions} timeMs={timeMs} isNow={step === null} />}
+          </CheckpointPanel>
+        )}
+        {storm && (
+          <p className="storm-note" role="status">
+            Demo storm, not a forecast
+          </p>
+        )}
         {soundBlocked && soundOn && (
           <p className="sound-note" role="status">
             This browser is blocking sound
@@ -132,6 +187,21 @@ function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps
           onSeeAll={seeAll}
           onReturn={returnToRoute}
           onToggleSound={() => void setSound(!soundOn)}
+          storm={storm}
+          onToggleStorm={() => setStorm(!storm)}
+          small={small}
+          timeline={
+            forecast ? (
+              <TimeSlider forecast={forecast} windows={windows} step={step} now={now} onStep={setStep} />
+            ) : (
+              <p className="timeline no-weather" role="status">
+                {weather.status === "loading"
+                  ? "Loading the forecast"
+                  : "Weather is unavailable right now. The route and time estimates still work."}
+              </p>
+            )
+          }
+          planner={<PlannerPanel mountain={mountain} index={index} inputs={inputs} weather={ahead} onChange={setInputs} />}
         />
       ) : (
         <Opening

@@ -1,6 +1,6 @@
 import { MeshStandardMaterial, type Texture, Vector3 } from "three";
 import type { Heightfield } from "@/lib/types";
-import { ATMOSPHERE, NOISE, atmosphereUniforms } from "./look";
+import { ATMOSPHERE, NOISE, atmosphere } from "./look";
 
 export interface GroundTextures {
   surface: Texture;
@@ -18,7 +18,7 @@ const EDGE_FADE = 14;
 export function createGroundMaterial(textures: GroundTextures, bounds: Heightfield["bounds"]) {
   const material = new MeshStandardMaterial({ map: textures.surface, fog: false });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, atmosphereUniforms(), {
+    Object.assign(shader.uniforms, atmosphere, {
       rockDetail: { value: textures.rock },
       snowDetail: { value: textures.snow },
       skyViewMap: { value: textures.skyView },
@@ -112,7 +112,7 @@ export function createGroundMaterial(textures: GroundTextures, bounds: Heightfie
         float edge = 1.0 - smoothstep(0.0, ${EDGE_FADE.toFixed(1)}, min(inset.x, inset.y));
         vec3 view = normalize(vGround - cameraPosition);
         float low = exp(-max(vGround.y - 48.0, 0.0) * 0.045);
-        float distant = 1.0 - exp(-max(range - 25.0, 0.0) * mix(0.0009, 0.0030, low));
+        float distant = 1.0 - exp(-max(range - 25.0 / hazeDensity, 0.0) * mix(0.0009, 0.0030, low) * hazeDensity);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, skyColour(normalize(vec3(view.x, max(view.y, 0.0), view.z))), max(edge, distant));
         #include <colorspace_fragment>`,
       );

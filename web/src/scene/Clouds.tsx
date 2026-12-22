@@ -8,7 +8,8 @@ import {
 } from "three";
 import { createRandom } from "@/lib/random";
 import type { Mountain } from "@/lib/types";
-import { ATMOSPHERE, NOISE, atmosphereUniforms } from "./look";
+import { live } from "@/weather/live";
+import { ATMOSPHERE, NOISE, atmosphere } from "./look";
 
 const COUNT = { full: 64, light: 26 };
 const PLUME = { full: 34, light: 16 };
@@ -20,6 +21,8 @@ const vertexShader = /* glsl */ `
   attribute vec4 place;  // position and width
   attribute vec2 kind;   // random seed, and 1 for snow blowing off the summit
   uniform float time;
+  uniform float cover;
+  uniform vec3 plume;  // how far summit snow blows, and which way
   varying vec2 vUv;
   varying vec3 vWorld;
   varying float vSeed;
@@ -29,14 +32,15 @@ const vertexShader = /* glsl */ `
     vSeed = kind.x * 37.0;
     vec3 centre = place.xyz;
     float width = place.w;
-    vStrength = 0.85;
+    // More of the clouds appear as cloud cover rises.
+    vStrength = 0.9 * smoothstep(kind.x - 0.25, kind.x + 0.1, cover * 1.1 + 0.12);
     if (kind.y > 0.5) {
       // Each puff travels downwind, spreads out and fades, then starts again.
       float age = fract(kind.x + time * 0.045);
       float wander = kind.x * 40.0;
-      centre += vec3(age * 21.0, age * 1.6 + sin(wander) * age * 1.3, -age * 6.0 + cos(wander) * age * 1.8);
+      centre += plume * age + vec3(sin(wander * 1.7) * 1.2, 1.6 + sin(wander) * 1.3, cos(wander) * 1.8) * age;
       width = mix(0.9, 8.5, sqrt(age));
-      vStrength = smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.6) * 0.62;
+      vStrength = smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.6) * 0.72 * smoothstep(1.0, 16.0, length(plume));
     } else {
       centre.x += sin(time * 0.012 + kind.x * 6.28) * 5.0;
     }
@@ -48,6 +52,8 @@ const vertexShader = /* glsl */ `
 `;
 const fragmentShader = /* glsl */ `
   uniform float time;
+  uniform vec3 cloudLight;
+  uniform vec3 cloudShade;
   uniform sampler2D ground;
   uniform vec2 areaMin;
   uniform vec2 areaMax;
@@ -77,9 +83,9 @@ const fragmentShader = /* glsl */ `
     // Brighter towards the sun, blue-grey underneath.
     vec3 sunInView = (viewMatrix * vec4(sunDirection, 0.0)).xyz;
     float lit = clamp(0.62 + dot(vUv, normalize(sunInView.xy + 1e-4)) * 0.34 + (density - 0.5) * 0.9, 0.0, 1.0);
-    vec3 colour = mix(vec3(0.46, 0.55, 0.69), vec3(1.0, 0.95, 0.88), lit);
+    vec3 colour = mix(cloudShade, cloudLight, lit);
     vec3 view = normalize(vWorld - cameraPosition);
-    colour = mix(colour, skyColour(vec3(view.x, max(view.y, 0.0), view.z)), 1.0 - exp(-range * 0.0024));
+    colour = mix(colour, skyColour(vec3(view.x, max(view.y, 0.0), view.z)), 1.0 - exp(-range * 0.0024 * hazeDensity));
     gl_FragColor = vec4(colour, alpha);
     #include <colorspace_fragment>
   }
@@ -136,7 +142,9 @@ function createClouds({ field, path, stops }: Mountain, detailed: boolean) {
   const material = new ShaderMaterial({
     vertexShader, fragmentShader, transparent: true, depthWrite: false, side: DoubleSide,
     uniforms: {
-      ...atmosphereUniforms(),
+      ...atmosphere,
+      cover: { value: 0.35 },
+      plume: { value: new Vector3() },
       time: { value: 0 },
       ground: { value: ground },
       areaMin: { value: new Vector2(minX, minZ) },
@@ -172,7 +180,10 @@ export function Clouds({ mountain, detailed, reducedMotion }: CloudsProps) {
   useFrame(({ camera, scene }, delta) => {
     const mesh = scene.getObjectById(clouds.mesh.id) as typeof clouds.mesh | undefined;
     if (!mesh) return;
-    if (!reducedMotion) mesh.material.uniforms.time.value += Math.min(delta, 0.1);
+    const uniforms = mesh.material.uniforms;
+    uniforms.cover.value = live.cloud;
+    (uniforms.plume.value as Vector3).copy(live.windFrom).multiplyScalar(-(1 + live.wind * 34));
+    if (!reducedMotion) uniforms.time.value += Math.min(delta, 0.1);
     // Draw the furthest clouds first. Only needed again once the camera has moved a little.
     if (camera.position.distanceToSquared(sortedFrom) < 4) return;
     scene.userData.cloudsSortedFrom = sortedFrom.copy(camera.position);

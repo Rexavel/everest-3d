@@ -3,7 +3,7 @@ import { createWhoosh } from "./whoosh";
 
 function exerciseAll(w: ReturnType<typeof createWhoosh>) {
   w.newFlight();
-  w.update(1);
+  w.update(1, 0.5);
   w.setMuted(true);
   w.setMuted(false);
   w.dispose();
@@ -31,6 +31,6 @@ test("nothing plays before sound is enabled", () => {
     throw new Error("should not be called");
   });
   w.newFlight();
-  w.update(1);
+  w.update(1, 0.5);
   expect(created).toBe(0);
 });
