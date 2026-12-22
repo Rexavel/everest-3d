@@ -1,0 +1,29 @@
+name: Weather
+
+on:
+  schedule:
+    # Every three hours, away from the busy start of the hour.
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weather
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The job uses only Python's standard library, so there is nothing to install.
+      - name: Save the latest forecast
+        working-directory: ml
+        run: python3 -m everest_weather.job
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

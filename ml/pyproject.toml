@@ -1,0 +1,13 @@
+[project]
+name = "everest-weather"
+version = "0.1.0"
+description = "Forecasts for each Everest checkpoint, saved every three hours"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

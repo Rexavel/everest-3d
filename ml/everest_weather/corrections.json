@@ -1,0 +1,20 @@
+{
+  "base-camp": {
+    "temperature_offset_c": 3.144,
+    "wind_factor": 0.4894,
+    "temperature_spread_c": 3.216,
+    "wind_spread_ms": 0.8211
+  },
+  "camp-2": {
+    "temperature_offset_c": 2.4686,
+    "wind_factor": 0.6151,
+    "temperature_spread_c": 2.3486,
+    "wind_spread_ms": 1.837
+  },
+  "south-col": {
+    "temperature_offset_c": -0.0607,
+    "wind_factor": 1.0,
+    "temperature_spread_c": 3.1693,
+    "wind_spread_ms": 5.74
+  }
+}
