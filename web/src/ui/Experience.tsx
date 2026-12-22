@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { CameraRig } from "@/camera/CameraRig";
 import { type CameraStore, createCameraStore } from "@/camera/store";
+import { Snow } from "@/effects/Snow";
 import { loadMountain } from "@/lib/loadMountain";
 import type { Mountain } from "@/lib/types";
 
@@ -17,6 +18,7 @@ function Stage({ mountain, store }: { mountain: Mountain; store: CameraStore }) 
     <main className="stage" data-mode={mode} data-checkpoint={mountain.route.checkpoints[index]?.id}>
       <Scene mountain={mountain} detailed activeIndex={index} onSelect={goTo}>
         <CameraRig mountain={mountain} store={store} reducedMotion={false} onVeil={setVeiled} />
+        <Snow count={6000} reducedMotion={false} />
       </Scene>
       <div className="veil" data-covered={veiled} />
       <nav style={{ position: "absolute", bottom: 20, left: 80 }}>
