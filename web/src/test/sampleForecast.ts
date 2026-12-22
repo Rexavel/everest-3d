@@ -1,0 +1,24 @@
+import type { Conditions, Forecast } from "@/weather/types";
+
+export const START = Date.UTC(2026, 11, 22, 9);
+const HOUR = 3_600_000;
+export const IDS = ["base-camp", "camp-1", "camp-2", "camp-3", "camp-4", "balcony", "south-summit", "summit"];
+
+/** A made-up forecast: calm at the summit for steps 16 to 24, windy otherwise. */
+export function sampleForecast(change: (c: Conditions, step: number, id: string) => Partial<Conditions> = () => ({})): Forecast {
+  const times = Array.from({ length: 57 }, (_, i) => new Date(START + i * 3 * HOUR).toISOString());
+  const stops = Object.fromEntries(
+    IDS.map((id, n) => [
+      id,
+      times.map((_, step) => {
+        const wind = step >= 16 && step <= 24 ? 5 : 8 + n * 4;
+        const base: Conditions = {
+          temperatureC: -2 - n * 4 - step / 10, temperatureLowC: -5 - n * 4 - step / 10, temperatureHighC: 1 - n * 4 - step / 10,
+          windMs: wind, windLowMs: wind - 2, windHighMs: wind + 4, windFromDeg: 270, snowfallCm: 0, cloudPercent: 30,
+        };
+        return { ...base, ...change(base, step, id) };
+      }),
+    ]),
+  );
+  return { issuedAt: new Date(START + 0.4 * HOUR).toISOString(), times, stops };
+}
