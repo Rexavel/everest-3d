@@ -16,18 +16,26 @@ interface SceneProps {
   detailed: boolean;
   activeIndex: number;
   onSelect(index: number): void;
+  /** The graphics card dropped the scene and it can't continue. */
+  onContextLost(): void;
   children?: ReactNode;
 }
 
-export default function Scene({ mountain, detailed, activeIndex, onSelect, children }: SceneProps) {
+export default function Scene({ mountain, detailed, activeIndex, onSelect, onContextLost, children }: SceneProps) {
   return (
     <Canvas
       shadows={detailed ? "percentage" : false}
       dpr={detailed ? [1, 1.75] : [1, 1.5]}
       camera={{ fov: FIELD_OF_VIEW, near: 0.1, far: 1200, position: [-70, 130, 110] }}
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener("webglcontextlost", () => {
+          // Leaving the page also drops the context, which is not a failure.
+          if (gl.domElement.isConnected) onContextLost();
+        });
+      }}
       gl={{ antialias: true, powerPreference: "high-performance" }}
     >
-      <fog attach="fog" args={[HAZE, 90, 520]} />
+      <fog attach="fog" args={[HAZE, 140, 760]} />
       <Sky />
       <hemisphereLight args={["#cfe2ff", "#8d8a86", 0.95]} />
       <directionalLight

@@ -51,17 +51,20 @@ export function Camps({ mountain, activeIndex, onSelect }: CampsProps) {
       const label = labels.current[i];
       if (!label) continue;
       point.set(stops[i][0], stops[i][1] + LABEL_LIFT, stops[i][2]).project(camera);
-      const x = (point.x * 0.5 + 0.5) * size.width;
+      const markerX = (point.x * 0.5 + 0.5) * size.width;
       const y = (0.5 - point.y * 0.5) * size.height;
       const w = label.offsetWidth + 8;
       const h = label.offsetHeight + 4;
-      const onScreen = point.z < 1 && x > 0 && x < size.width && y > 0 && y < size.height;
+      const onScreen = point.z < 1 && markerX > 0 && markerX < size.width && y > 0 && y < size.height;
+      // Slide labels sideways rather than let the screen edge cut them off.
+      const x = Math.min(size.width - w / 2, Math.max(w / 2, markerX));
       const clear = placed.every(
         (p) => Math.abs(p.x - x) > (p.w + w) / 2 || Math.abs(p.y - y) > (p.h + h) / 2,
       );
       const visible = onScreen && clear;
       if (visible) placed.push({ x, y, w, h });
       label.dataset.visible = String(visible);
+      label.style.translate = `${Math.round(x - markerX)}px`;
     }
   });
 
