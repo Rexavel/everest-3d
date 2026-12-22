@@ -2,7 +2,7 @@
 
 import { OrbitControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { PerspectiveCamera } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useStore } from "zustand";
@@ -36,12 +36,16 @@ function routeSection({ path, route }: Mountain, from: number, to: number): Vec3
 export function CameraRig({ mountain, store, reducedMotion, onVeil }: CameraRigProps) {
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const aspect = useThree((s) => s.size.width / s.size.height);
+  const canvas = useThree((s) => s.gl.domElement);
   const flightId = useStore(store, (s) => s.flightId);
+  const opening = useStore(store, (s) => s.mode === "opening");
   const controls = useRef<OrbitControlsImpl>(null);
   const flight = useRef<{ plan: Flight; elapsed: number } | null>(null);
   /** The checkpoint the camera is resting at, if any. */
   const restingAt = useRef<number | null>(null);
   const idleFor = useRef(0);
+  /** True while a finger or mouse button is down on the scene. */
+  const pressing = useRef(false);
 
   const overview = useMemo(
     () => overviewPose(mountain.path, mountain.field, camera.fov, aspect),
@@ -82,19 +86,24 @@ export function CameraRig({ mountain, store, reducedMotion, onVeil }: CameraRigP
   useEffect(() => {
     const { destination } = store.getState();
     if (flightId === 0 || destination === null) return;
-    const to =
+    const destinationPose = () =>
       destination === "overview" ? latestOverview.current : checkpointPose(destination, mountain);
     const origin = restingAt.current;
     restingAt.current = null;
     motion.arrivedAt = null;
 
     if (reducedMotion) {
+      // The setting can change mid-flight, so stop anything still moving.
+      flight.current = null;
+      motion.speed = 0;
       onVeil(true);
       const timer = setTimeout(() => {
-        helpers.current.apply(to);
+        onVeil(false);
+        // The visitor may have taken control, or turned the screen, during the fade.
+        if (store.getState().mode !== "flying") return;
+        helpers.current.apply(destinationPose());
         restingAt.current = destination === "overview" ? null : destination;
         store.getState().arrive();
-        onVeil(false);
       }, FADE_MS);
       return () => {
         clearTimeout(timer);
@@ -107,17 +116,21 @@ export function CameraRig({ mountain, store, reducedMotion, onVeil }: CameraRigP
         ? routeSection(mountain, origin, destination)
         : [];
     const from = clampPose(helpers.current.read(), mountain.field);
-    flight.current = { plan: planFlight(from, to, along, mountain.field), elapsed: 0 };
+    flight.current = { plan: planFlight(from, destinationPose(), along, mountain.field), elapsed: 0 };
   }, [flightId, store, mountain, reducedMotion, onVeil]);
 
-  // Any manual input wins immediately, even during a flight.
-  const takeControl = () => {
+  const takeControl = useCallback(() => {
     if (store.getState().mode === "opening") return;
     flight.current = null;
     restingAt.current = null;
     motion.speed = 0;
     store.getState().takeControl();
-  };
+  }, [store]);
+
+  useEffect(() => {
+    canvas.addEventListener("wheel", takeControl, { passive: true });
+    return () => canvas.removeEventListener("wheel", takeControl);
+  }, [canvas, takeControl]);
 
   useFrame((_, delta) => {
     const { mode, destination, arrive } = store.getState();
@@ -153,7 +166,7 @@ export function CameraRig({ mountain, store, reducedMotion, onVeil }: CameraRigP
       return;
     }
 
-    if (mode === "checkpoint" && !reducedMotion) {
+    if (mode === "checkpoint" && !reducedMotion && !pressing.current) {
       idleFor.current += Math.min(delta, 0.1);
       if (idleFor.current < DRIFT_DELAY_S) return;
       const { position, target } = read();
@@ -174,7 +187,20 @@ export function CameraRig({ mountain, store, reducedMotion, onVeil }: CameraRigP
       enableDamping={false}
       minDistance={MIN_ZOOM}
       maxDistance={Math.max(MAX_ZOOM, overviewDistance * 1.1)}
-      onStart={takeControl}
+      enabled={!opening}
+      // A press stops a flight at once. At rest, only a real drag leaves the route, not a click.
+      onStart={() => {
+        pressing.current = true;
+        idleFor.current = 0;
+        if (store.getState().mode === "flying") takeControl();
+      }}
+      onChange={() => {
+        const { mode } = store.getState();
+        if (pressing.current && (mode === "checkpoint" || mode === "overview")) takeControl();
+      }}
+      onEnd={() => {
+        pressing.current = false;
+      }}
     />
   );
 }

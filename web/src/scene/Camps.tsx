@@ -1,15 +1,20 @@
 "use client";
 
 import { Html } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import { Vector3 } from "three";
 import type { Heightfield, Mountain, Vec3 } from "@/lib/types";
+import { nearestStop } from "./nearestStop";
 
 const TENT_COLOURS = ["#f2b134", "#e4572e", "#f2b134", "#f2b134", "#e4572e"];
 /** Offsets from the marker. Tents are drawn larger than life so they can be seen. */
 const TENT_OFFSETS = [[0.5, 0.3], [0.85, -0.15], [0.2, 0.75], [-0.5, 0.5], [-0.35, -0.55]];
 const LABEL_LIFT = 1.3;
+const MARKER_LIFT = 0.85;
+/** How close, in pixels, a press must be to a marker, and how far it may slide and still be a press. */
+const REACH = 26;
+const SLIDE = 6;
 
 const hasTents = (id: string) => id.startsWith("base-camp") || id.startsWith("camp-");
 
@@ -45,6 +50,44 @@ export function Camps({ mountain, activeIndex, onSelect }: CampsProps) {
     return stops.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
   }, [stops, activeIndex, last]);
 
+  const canvas = useThree((s) => s.gl.domElement);
+  const camera = useThree((s) => s.camera);
+
+  // Markers are small and crowded near the summit, so a press picks the nearest one.
+  useEffect(() => {
+    let pressedAt: { x: number; y: number } | null = null;
+    const markerAt = (e: PointerEvent) => {
+      const { left, top, width, height } = canvas.getBoundingClientRect();
+      const projected = stops.map(([sx, sy, sz]) => {
+        const p = new Vector3(sx, sy + MARKER_LIFT, sz).project(camera);
+        return p.z < 1 ? { x: (p.x * 0.5 + 0.5) * width, y: (0.5 - p.y * 0.5) * height } : null;
+      });
+      return nearestStop(projected, e.clientX - left, e.clientY - top, REACH);
+    };
+    const onDown = (e: PointerEvent) => {
+      pressedAt = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const onUp = (e: PointerEvent) => {
+      const start = pressedAt;
+      pressedAt = null;
+      if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLIDE) return;
+      const index = markerAt(e);
+      if (index !== null) onSelect(index);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") canvas.style.cursor = markerAt(e) === null ? "" : "pointer";
+    };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointermove", onMove);
+    return () => {
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.style.cursor = "";
+    };
+  }, [canvas, camera, stops, onSelect]);
+
   useFrame(({ camera, size }) => {
     const placed: { x: number; y: number; w: number; h: number }[] = [];
     for (const i of priority) {
@@ -78,7 +121,7 @@ export function Camps({ mountain, activeIndex, onSelect }: CampsProps) {
               <cylinderGeometry args={[0.02, 0.02, 0.8, 6]} />
               <meshBasicMaterial color="#ffffff" />
             </mesh>
-            <mesh position={[x, y + 0.85, z]}>
+            <mesh position={[x, y + MARKER_LIFT, z]}>
               <sphereGeometry args={[i === activeIndex ? 0.16 : 0.11, 16, 12]} />
               <meshBasicMaterial color={i === activeIndex ? "#ff9f43" : "#ffffff"} />
             </mesh>

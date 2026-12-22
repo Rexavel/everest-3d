@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { CameraRig } from "@/camera/CameraRig";
+import { motion } from "@/camera/motion";
 import { type CameraStore, createCameraStore } from "@/camera/store";
 import { Snow } from "@/effects/Snow";
 import { WhooshDriver } from "@/effects/WhooshDriver";
@@ -58,6 +59,15 @@ function Stage({ mountain, store, onFail }: StageProps) {
   const nextButton = useRef<HTMLButtonElement>(null);
   const started = mode !== "opening";
   const checkpoints = mountain.route.checkpoints;
+
+  // The scene can disappear mid-flight, for example if the graphics card fails.
+  useEffect(
+    () => () => {
+      whoosh.dispose();
+      motion.speed = 0;
+    },
+    [whoosh],
+  );
 
   const markReady = useCallback(() => setReady(true), []);
 
@@ -124,6 +134,7 @@ function Stage({ mountain, store, onFail }: StageProps) {
       ) : (
         <Opening
           ready={ready}
+          imageYear={mountain.meta.imageYear}
           onBegin={(wantsSound) => {
             if (wantsSound) void setSound(true);
             begin();
@@ -167,7 +178,7 @@ export function Experience({ dataUrl, checkpoints, imageYear }: ExperienceProps)
   return (
     <main className="stage" data-mode="opening">
       <div className="view" />
-      <Opening ready={false} onBegin={() => {}} />
+      <Opening ready={false} imageYear={imageYear} onBegin={() => {}} />
     </main>
   );
 }

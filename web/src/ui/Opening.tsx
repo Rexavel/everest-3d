@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { Credits } from "./Credits";
 
 interface OpeningProps {
   ready: boolean;
+  imageYear: number;
   onBegin(soundOn: boolean): void;
 }
 
-export function Opening({ ready, onBegin }: OpeningProps) {
+export function Opening({ ready, imageYear, onBegin }: OpeningProps) {
   const [soundOn, setSoundOn] = useState(true);
   return (
     <section className="opening" aria-labelledby="title">
@@ -30,6 +32,7 @@ export function Opening({ ready, onBegin }: OpeningProps) {
       <p className="loading" role="status">
         {ready ? "" : "Loading the mountain"}
       </p>
+      <Credits imageYear={imageYear} />
     </section>
   );
 }
