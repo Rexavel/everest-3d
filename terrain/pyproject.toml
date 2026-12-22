@@ -1,0 +1,13 @@
+[project]
+name = "everest-terrain"
+version = "0.1.0"
+description = "Builds the static terrain, imagery and route files for Everest 3D"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy", "pillow", "rasterio"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
