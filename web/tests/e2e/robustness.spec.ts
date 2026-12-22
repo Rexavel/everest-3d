@@ -155,3 +155,16 @@ for (const [width, height] of [[844, 390], [667, 375], [390, 844], [1280, 720]])
     expect(covered).toEqual([]);
   });
 }
+
+test("a sound choice made while loading is kept", async ({ page }) => {
+  await page.route("**/heights.bin", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByLabel("Sound off").check();
+  await expect(button(page, "Begin the ascent")).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByLabel("Sound off")).toBeChecked();
+  await button(page, "Begin the ascent").click();
+  await expect(button(page, "Unmute")).toBeVisible();
+});

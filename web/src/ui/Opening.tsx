@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import { Credits } from "./Credits";
 
 interface OpeningProps {
   ready: boolean;
   imageYear: number;
-  onBegin(soundOn: boolean): void;
+  wantsSound: boolean;
+  onWantsSound(wanted: boolean): void;
+  onBegin(): void;
 }
 
-export function Opening({ ready, imageYear, onBegin }: OpeningProps) {
-  const [soundOn, setSoundOn] = useState(true);
+export function Opening({ ready, imageYear, wantsSound, onWantsSound, onBegin }: OpeningProps) {
   return (
     <section className="opening" aria-labelledby="title">
       <h1 id="title">Climb Everest, one camp at a time</h1>
@@ -18,15 +18,15 @@ export function Opening({ ready, imageYear, onBegin }: OpeningProps) {
       <fieldset className="sound-choice">
         <legend className="visually-hidden">Sound</legend>
         <label>
-          <input type="radio" name="sound" checked={soundOn} onChange={() => setSoundOn(true)} />
+          <input type="radio" name="sound" checked={wantsSound} onChange={() => onWantsSound(true)} />
           <span>Sound on</span>
         </label>
         <label>
-          <input type="radio" name="sound" checked={!soundOn} onChange={() => setSoundOn(false)} />
+          <input type="radio" name="sound" checked={!wantsSound} onChange={() => onWantsSound(false)} />
           <span>Sound off</span>
         </label>
       </fieldset>
-      <button type="button" className="primary" disabled={!ready} onClick={() => onBegin(soundOn)}>
+      <button type="button" className="primary" disabled={!ready} onClick={onBegin}>
         Begin the ascent
       </button>
       <p className="loading" role="status">

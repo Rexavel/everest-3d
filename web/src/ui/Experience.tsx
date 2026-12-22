@@ -44,10 +44,12 @@ function Ready({ onReady }: { onReady(): void }) {
 interface StageProps {
   mountain: Mountain;
   store: CameraStore;
+  wantsSound: boolean;
+  onWantsSound(wanted: boolean): void;
   onFail(): void;
 }
 
-function Stage({ mountain, store, onFail }: StageProps) {
+function Stage({ mountain, store, wantsSound, onWantsSound, onFail }: StageProps) {
   const { mode, index, goTo, begin, next, prev, seeAll, returnToRoute } = useStore(store);
   const reducedMotion = useReducedMotion();
   const small = useSmallDevice();
@@ -135,7 +137,9 @@ function Stage({ mountain, store, onFail }: StageProps) {
         <Opening
           ready={ready}
           imageYear={mountain.meta.imageYear}
-          onBegin={(wantsSound) => {
+          wantsSound={wantsSound}
+          onWantsSound={onWantsSound}
+          onBegin={() => {
             if (wantsSound) void setSound(true);
             begin();
           }}
@@ -155,6 +159,8 @@ interface ExperienceProps {
 export function Experience({ dataUrl, checkpoints, imageYear }: ExperienceProps) {
   const [loaded, setLoaded] = useState<{ mountain: Mountain; store: CameraStore } | null>(null);
   const [problem, setProblem] = useState<"failed" | "unsupported" | null>(null);
+  // Kept here because the opening screen is replaced when loading finishes.
+  const [wantsSound, setWantsSound] = useState(true);
   const fail = useCallback(() => setProblem("failed"), []);
 
   useEffect(() => {
@@ -174,11 +180,17 @@ export function Experience({ dataUrl, checkpoints, imageYear }: ExperienceProps)
   }, [dataUrl, fail]);
 
   if (problem) return <Fallback reason={problem} checkpoints={checkpoints} imageYear={imageYear} />;
-  if (loaded) return <Stage {...loaded} onFail={fail} />;
+  if (loaded) return <Stage {...loaded} wantsSound={wantsSound} onWantsSound={setWantsSound} onFail={fail} />;
   return (
     <main className="stage" data-mode="opening">
       <div className="view" />
-      <Opening ready={false} imageYear={imageYear} onBegin={() => {}} />
+      <Opening
+        ready={false}
+        imageYear={imageYear}
+        wantsSound={wantsSound}
+        onWantsSound={setWantsSound}
+        onBegin={() => {}}
+      />
     </main>
   );
 }
