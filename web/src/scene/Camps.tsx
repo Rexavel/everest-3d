@@ -1,0 +1,103 @@
+"use client";
+
+import { Html } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { Vector3 } from "three";
+import type { Heightfield, Mountain, Vec3 } from "@/lib/types";
+
+const TENT_COLOURS = ["#f2b134", "#e4572e", "#f2b134", "#f2b134", "#e4572e"];
+/** Offsets from the marker. Tents are drawn larger than life so they can be seen. */
+const TENT_OFFSETS = [[0.5, 0.3], [0.85, -0.15], [0.2, 0.75], [-0.5, 0.5], [-0.35, -0.55]];
+const LABEL_LIFT = 1.3;
+
+const hasTents = (id: string) => id.startsWith("base-camp") || id.startsWith("camp-");
+
+function Tents({ stop, field }: { stop: Vec3; field: Heightfield }) {
+  return TENT_OFFSETS.map(([dx, dz], i) => {
+    const x = stop[0] + dx;
+    const z = stop[2] + dz;
+    return (
+      <mesh key={i} position={[x, field.heightAt(x, z) + 0.07, z]} rotation={[0, i * 1.3, 0]} scale={[1, 0.8, 1.3]}>
+        <coneGeometry args={[0.15, 0.24, 4]} />
+        <meshStandardMaterial color={TENT_COLOURS[i]} roughness={0.7} flatShading />
+      </mesh>
+    );
+  });
+}
+
+interface CampsProps {
+  mountain: Mountain;
+  activeIndex: number;
+  onSelect(index: number): void;
+}
+
+/** Markers, tents and labels. Where labels would overlap, the more important one stays. */
+export function Camps({ mountain, activeIndex, onSelect }: CampsProps) {
+  const { stops, field, route } = mountain;
+  const labels = useRef<(HTMLButtonElement | null)[]>([]);
+  const point = useMemo(() => new Vector3(), []);
+  const last = stops.length - 1;
+
+  // The active checkpoint first, then the two ends of the route, then climbing order.
+  const priority = useMemo(() => {
+    const rank = (i: number) => (i === activeIndex ? 0 : i === last ? 1 : i === 0 ? 2 : 3 + i);
+    return stops.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
+  }, [stops, activeIndex, last]);
+
+  useFrame(({ camera, size }) => {
+    const placed: { x: number; y: number; w: number; h: number }[] = [];
+    for (const i of priority) {
+      const label = labels.current[i];
+      if (!label) continue;
+      point.set(stops[i][0], stops[i][1] + LABEL_LIFT, stops[i][2]).project(camera);
+      const x = (point.x * 0.5 + 0.5) * size.width;
+      const y = (0.5 - point.y * 0.5) * size.height;
+      const w = label.offsetWidth + 8;
+      const h = label.offsetHeight + 4;
+      const onScreen = point.z < 1 && x > 0 && x < size.width && y > 0 && y < size.height;
+      const clear = placed.every(
+        (p) => Math.abs(p.x - x) > (p.w + w) / 2 || Math.abs(p.y - y) > (p.h + h) / 2,
+      );
+      const visible = onScreen && clear;
+      if (visible) placed.push({ x, y, w, h });
+      label.dataset.visible = String(visible);
+    }
+  });
+
+  return (
+    <>
+      {route.checkpoints.map((checkpoint, i) => {
+        const [x, y, z] = stops[i];
+        return (
+          <group key={checkpoint.id}>
+            <mesh position={[x, y + 0.4, z]}>
+              <cylinderGeometry args={[0.02, 0.02, 0.8, 6]} />
+              <meshBasicMaterial color="#ffffff" />
+            </mesh>
+            <mesh position={[x, y + 0.85, z]}>
+              <sphereGeometry args={[i === activeIndex ? 0.16 : 0.11, 16, 12]} />
+              <meshBasicMaterial color={i === activeIndex ? "#ff9f43" : "#ffffff"} />
+            </mesh>
+            {hasTents(checkpoint.id) && <Tents stop={stops[i]} field={field} />}
+            <Html position={[x, y + LABEL_LIFT, z]} center zIndexRange={[10, 0]}>
+              <button
+                ref={(el) => {
+                  labels.current[i] = el;
+                }}
+                type="button"
+                className="camp-label"
+                data-active={i === activeIndex}
+                // The checkpoint list offers the same choices to keyboard users.
+                tabIndex={-1}
+                onClick={() => onSelect(i)}
+              >
+                {checkpoint.name}
+              </button>
+            </Html>
+          </group>
+        );
+      })}
+    </>
+  );
+}
