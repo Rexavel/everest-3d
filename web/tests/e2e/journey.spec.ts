@@ -29,6 +29,8 @@ test("Begin flies to Base Camp and shows its elevation", async ({ page }) => {
 });
 
 test("Next reaches the summit and then stops, without console errors", async ({ page }) => {
+  // Vercel serves this script only on deployed sites, so a local build would log a 404.
+  await page.route("**/_vercel/insights/script.js", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));
